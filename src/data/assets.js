@@ -57,3 +57,9 @@ for (const species of treeSpecies) {
 
 manifest['forest-cover']={id:'forest-cover',type:'texture',category:'forest',color:false,
   url:import.meta.env.BASE_URL+'assets/trees/forest-cover.webp'};
+
+manifest['player-maya'] = {
+  id: 'player-maya', type: 'gltf', category: 'player', meshopt: true,
+  url: import.meta.env.BASE_URL + 'assets/player/maya.glb', license: 'CC0-1.0',
+  source: 'https://www.innerscene.com/tools/library/3d-parts/locomotion-collection-maya-3d-person-animated-1499b2fd',
+};

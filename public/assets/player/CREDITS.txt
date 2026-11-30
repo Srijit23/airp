@@ -1,0 +1,9 @@
+Maya — Locomotion collection
+Character styling and skeletal animations by Innerscene Corp, using MakeHuman/MPFB assets.
+Source: https://www.innerscene.com/tools/library/3d-parts/locomotion-collection-maya-3d-person-animated-1499b2fd
+License for the character and original animation collection: CC0 1.0 Universal.
+https://creativecommons.org/publicdomain/zero/1.0/
+Original GLB SHA-256: fabac991096e806f87ac71013865d4e4fac38d041dd64337c0173859b8249b15
+AIRP removed the handheld phone and unused clips, simplified meshes, compressed
+textures to embedded WebP and applied Meshopt compression. The standing, walking,
+running and sit/stand performances retain the source skeleton and skin weights.
