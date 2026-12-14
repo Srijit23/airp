@@ -50,8 +50,7 @@ export class InspectionCamera {
       this.lastY = e.clientY;
     });
     listen(window, 'keydown', (e) => {
-      if (this.blocked || e.target.closest?.('input,select,button,dialog'))
-        return;
+      if (this.blocked || e.target.closest?.('input,select,button,dialog')) return;
       const controls = [
         'KeyW',
         'KeyA',
@@ -84,8 +83,14 @@ export class InspectionCamera {
       (e) => {
         if (this.blocked) return;
         e.preventDefault();
-        if(this.mode==='player')this.player.distance=clamp(this.player.distance*Math.exp(e.deltaY*.001),2,6);
-        else if(this.mode==='drive')this.vehicle.cameraDistance=clamp(this.vehicle.cameraDistance*Math.exp(e.deltaY*.001),4,11);
+        if (this.mode === 'player')
+          this.player.distance = clamp(this.player.distance * Math.exp(e.deltaY * 0.001), 2, 6);
+        else if (this.mode === 'drive')
+          this.vehicle.cameraDistance = clamp(
+            this.vehicle.cameraDistance * Math.exp(e.deltaY * 0.001),
+            4,
+            11,
+          );
         else this.speed = clamp(this.speed * (e.deltaY < 0 ? 1.25 : 0.8), 4, 160);
         this.changed();
       },
@@ -99,35 +104,45 @@ export class InspectionCamera {
     } catch {}
   }
   look(dx, dy) {
-    if(this.mode==='drive'){this.vehicle.look(dx,dy);return;}
+    if (this.mode === 'drive') {
+      this.vehicle.look(dx, dy);
+      return;
+    }
     this.yaw -= dx * 0.00215;
-    this.pitch = clamp(this.pitch - dy * 0.00215, -1.48, 1.48);
+    const playing = this.mode === 'player';
+    this.pitch = clamp(this.pitch - dy * 0.00215, playing ? -0.85 : -1.48, playing ? 0.45 : 1.48);
   }
   teleport(station) {
     this.keys.clear();
-    if(this.mode==='player'){
-      this.yaw=station.yaw;this.pitch=clamp(station.pitch,-.35,.05);
-      this.player.warp(station.x,station.z,this);this.changed();return;
+    if (this.mode === 'player') {
+      this.yaw = station.yaw;
+      this.pitch = clamp(station.pitch, -0.35, 0.05);
+      this.player.warp(station.x, station.z, this);
+      this.changed();
+      return;
     }
-    if(this.mode==='drive'){this.vehicle.teleport(station,this);this.changed();return;}
-    if(this.mode==='ground'){
-      const b=this.obstacle?.(station.x,station.z);
-      if(b)station={...station,x:b.entrance.x,z:b.entrance.z};
+    if (this.mode === 'drive') {
+      this.vehicle.teleport(station, this);
+      this.changed();
+      return;
+    }
+    if (this.mode === 'ground') {
+      const b = this.obstacle?.(station.x, station.z);
+      if (b) station = { ...station, x: b.entrance.x, z: b.entrance.z };
     }
     this.yaw = station.yaw;
     this.pitch = station.pitch;
     this.camera.position.set(
       station.x,
-      this.height(station.x, station.z) +
-        (this.mode === 'ground' ? 1.72 : station.above),
+      this.height(station.x, station.z) + (this.mode === 'ground' ? 1.72 : station.above),
       station.z,
     );
     this.orient();
     this.changed();
   }
   get travelSpeed() {
-    if(this.mode==='drive')return Math.abs(this.vehicle.motion.speed);
-    if(this.mode==='player')return this.player.currentSpeed||0;
+    if (this.mode === 'drive') return Math.abs(this.vehicle.motion.speed);
+    if (this.mode === 'player') return this.player.currentSpeed || 0;
     return this.mode === 'fly' ? this.speed : clamp(this.speed / 12, 1, 12);
   }
   height(x, z) {
@@ -138,41 +153,50 @@ export class InspectionCamera {
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
   }
   setMode(mode) {
-    if(this.mode===mode)return;
-    if(this.vehicle?.transition || (this.mode==='drive' && !this.vehicle?.leaveForInspection(this)))return;
+    if (this.mode === mode) return;
+    if (this.vehicle?.transition || (this.mode === 'drive' && !this.vehicle?.leaveForInspection(this)))
+      return;
     this.mode = mode;
-    if(this.player){
-      this.player.root.visible=mode==='player';
-      if(mode==='player'){
-        this.pitch=-.16;this.player.warp(this.camera.position.x,this.camera.position.z,this);
+    if (this.player) {
+      this.player.root.visible = mode === 'player';
+      if (mode === 'player') {
+        this.pitch = -0.105;
+        this.player.warp(this.camera.position.x, this.camera.position.z, this);
       }
     }
     this.keys.clear();
     if (mode === 'ground') {
-      const b=this.obstacle?.(this.camera.position.x,this.camera.position.z);
-      if(b){this.camera.position.x=b.entrance.x;this.camera.position.z=b.entrance.z;}
-      this.camera.position.y =
-        this.height(this.camera.position.x, this.camera.position.z) + 1.72;
+      const b = this.obstacle?.(this.camera.position.x, this.camera.position.z);
+      if (b) {
+        this.camera.position.x = b.entrance.x;
+        this.camera.position.z = b.entrance.z;
+      }
+      this.camera.position.y = this.height(this.camera.position.x, this.camera.position.z) + 1.72;
       this.pitch = clamp(this.pitch, -0.5, 0.5);
     }
     this.changed();
   }
   update(dt) {
-    if(this.mode==='player' || this.mode==='drive'){
-      if(this.blocked)return;
-      if(this.vehicle?.transition){this.vehicle.updateTransfer(dt,this);return;}
-      if(this.mode==='drive'){this.vehicle.update(dt,this);return;}
-      this.yaw+=(Number(this.keys.has('ArrowLeft'))-Number(this.keys.has('ArrowRight')))*dt*1.55;
-      this.player.update(dt,this);return;
+    if (this.mode === 'player' || this.mode === 'drive') {
+      if (this.blocked) return;
+      if (this.vehicle?.transition) {
+        this.vehicle.updateTransfer(dt, this);
+        return;
+      }
+      if (this.mode === 'drive') {
+        this.vehicle.update(dt, this);
+        return;
+      }
+      this.yaw += (Number(this.keys.has('ArrowLeft')) - Number(this.keys.has('ArrowRight'))) * dt * 1.55;
+      this.player.update(dt, this);
+      return;
     }
     const p = this.camera.position,
       k = this.keys;
     if (!this.blocked) {
-      this.yaw +=
-        (Number(k.has('ArrowLeft')) - Number(k.has('ArrowRight'))) * dt * 1.55;
+      this.yaw += (Number(k.has('ArrowLeft')) - Number(k.has('ArrowRight'))) * dt * 1.55;
       this.pitch = clamp(
-        this.pitch +
-          (Number(k.has('ArrowUp')) - Number(k.has('ArrowDown'))) * dt,
+        this.pitch + (Number(k.has('ArrowUp')) - Number(k.has('ArrowDown'))) * dt,
         -1.48,
         1.48,
       );
@@ -181,22 +205,26 @@ export class InspectionCamera {
       const fly = this.mode === 'fly',
         y = fly ? this.pitch : 0;
       const up =
-        Number(k.has('Space')) -
-        Number(k.has('KeyC') || k.has('ControlLeft') || k.has('ControlRight'));
+        Number(k.has('Space')) - Number(k.has('KeyC') || k.has('ControlLeft') || k.has('ControlRight'));
       const d = this.delta.set(
         -Math.sin(this.yaw) * Math.cos(y) * f + Math.cos(this.yaw) * r,
         fly ? Math.sin(y) * f + up : 0,
         -Math.cos(this.yaw) * Math.cos(y) * f - Math.sin(this.yaw) * r,
       );
-      const speed = this.travelSpeed, oldX=p.x,oldZ=p.z;
+      const speed = this.travelSpeed,
+        oldX = p.x,
+        oldZ = p.z;
       p.addScaledVector(
         d.normalize(),
         speed * (k.has('ShiftLeft') || k.has('ShiftRight') ? 3.5 : 1) * dt,
       );
-      if(!fly && this.obstacle?.(p.x,p.z)){
-        if(!this.obstacle(oldX,p.z))p.x=oldX;
-        else if(!this.obstacle(p.x,oldZ))p.z=oldZ;
-        else {p.x=oldX;p.z=oldZ;}
+      if (!fly && this.obstacle?.(p.x, p.z)) {
+        if (!this.obstacle(oldX, p.z)) p.x = oldX;
+        else if (!this.obstacle(p.x, oldZ)) p.z = oldZ;
+        else {
+          p.x = oldX;
+          p.z = oldZ;
+        }
       }
       const edge = plannedHalfSize - 0.01;
       p.x = clamp(p.x, -edge, edge);

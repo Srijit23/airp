@@ -71,6 +71,7 @@ export class Engine {
       () => this.ui?.refresh(),
     );
     this.controls.obstacle=(x,z)=>buildingAt(x,z,.25);
+    this.controls.postAt=(x,z,y,r)=>this.roads.postAt(x,z,y,r);
     this.controls.streetSurface = (x, z, base) =>
       Math.max(this.roads.surfaceHeight(x,z,base),promenadeHeight(x,z)??-Infinity);
     this.player=new CharacterController(this);
@@ -120,6 +121,11 @@ export class Engine {
         this.streamer.covered && this.forest.arrivalReady &&
         this.roads.nearReady && (!this.showcase.active || this.showcase.ready)
       ) {
+        // Finalize spawn against the resident pavement and freshly loaded trunks.
+        if(this.controls.mode==='player'){
+          const {x,z}=this.player.motion;
+          this.player.warp(x,z,this.controls);
+        }
         this.waitForTerrain = false;
         document.querySelector('#curtain').hidden = true;
         this.controls.update(0);

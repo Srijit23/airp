@@ -285,6 +285,7 @@ export class PlaceLayer {
           plant(v, d);
         }
       }
+    this.activeTiers=cfg.tiers;
     while (this.cells.size > 140) this.cells.delete(this.cells.keys().next().value);
     for (const [key, m] of this.batches)
       if (!buckets.has(key)) {

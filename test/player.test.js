@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  advanceMotion, motionState, WALK_SPEED, RUN_SPEED, JUMP_SPEED, GRAVITY, WORLD_EDGE,
+  advanceMotion,
+  motionState,
+  WALK_SPEED,
+  RUN_SPEED,
+  JUMP_SPEED,
+  GRAVITY,
+  WORLD_EDGE,
 } from '../src/player/physics.js';
 
 const flat = { height: () => 0, blocked: () => false };
@@ -52,14 +58,14 @@ test('solid walls block the character, even with sprinting and a 60ms frame', ()
 });
 
 test('step height, deep drops and world bounds are resolved without penetration', () => {
-  const ledge = { height: (_x, z) => z < -0.5 ? 1.3 : 0, blocked: () => false };
+  const ledge = { height: (_x, z) => (z < -0.5 ? 1.3 : 0), blocked: () => false };
   const s = motionState(0, 0, 0);
   steps(s, { forward: 1, run: true }, 120, ledge);
   assert.ok(s.z > -0.5);
   assert.ok(s.y >= 0);
 
   const falling = motionState(0, 0, 0);
-  const gap = { height: (_x, z) => z < -0.5 ? -3 : 0, blocked: () => false };
+  const gap = { height: (_x, z) => (z < -0.5 ? -3 : 0), blocked: () => false };
   steps(falling, { forward: 1 }, 120, gap);
   assert.ok(falling.y <= 0 && falling.y >= -3.01);
 
@@ -74,4 +80,38 @@ test('movement is stable with a zero delta and long frames are capped', () => {
   assert.equal(a.z, 0);
   advanceMotion(a, { forward: 1 }, 10, flat);
   assert.ok(a.z > -0.6);
+});
+
+import { capsuleHitsBox } from '../src/player/collision.js';
+import { FixedClock } from '../src/gameplay/clock.js';
+import { postIndex } from '../src/roads/walk-surface.js';
+
+test('capsule clears rounded corners and overhead props but stops at a fence', () => {
+  const box = { x: 0, z: 0, ux: 1, uz: 0, vx: 0, vz: 1, hx: 1, hz: 0.1, minY: 0, maxY: 1.2 };
+  const hit = (x, y, z) => capsuleHitsBox(x, z, y, 1.7, 0.38, box);
+  assert.equal(hit(0, 0, 0.43), true);
+  assert.equal(hit(1.32, 0, 0.42), false);
+  assert.equal(hit(0, 1.21, 0), false);
+});
+test('streetlight index excludes pavement and respects streamed tile offsets', () => {
+  const pos = [2, 10, 3, 2, 17, 3, 2.08, 10, 3.1];
+  const query = postIndex(
+    { attributes: { position: { array: pos }, surface: { array: [4, 4, 4] } } },
+    -256,
+    256,
+  );
+  assert.ok(query(-254, 259, 10, 0.38));
+  assert.ok(!query(-255, 259, 10, 0.38));
+  assert.ok(!query(-254, 259, 18, 0.38));
+});
+test('fixed clock produces identical travel across 30, 60 and 144 Hz render loops', () => {
+  function route(hz) {
+    const clock = new FixedClock(),
+      s = motionState(0, 0, 0);
+    for (let i = 0; i < 2 * hz; i++)
+      clock.tick(1 / hz, (h) => advanceMotion(s, { forward: 1, run: true }, h, flat));
+    return s.z;
+  }
+  assert.equal(route(30), route(144));
+  assert.equal(route(30), route(60));
 });

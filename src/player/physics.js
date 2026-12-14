@@ -24,7 +24,7 @@ export function advanceMotion(s, input, dt, world) {
   const angle = input.yaw || 0;
   const dx = (-Math.sin(angle) * f + Math.cos(angle) * r) / n;
   const dz = (-Math.cos(angle) * f - Math.sin(angle) * r) / n;
-  const speed = f < 0 ? WALK_SPEED * .78 : input.run ? RUN_SPEED : WALK_SPEED;
+  const speed = f < 0 ? WALK_SPEED * 0.78 : input.run ? RUN_SPEED : WALK_SPEED;
   const gain = Math.min(1, dt * (s.grounded ? 12 : 3.5));
   s.vx += (dx * speed - s.vx) * gain;
   s.vz += (dz * speed - s.vz) * gain;
@@ -39,7 +39,7 @@ export function advanceMotion(s, input, dt, world) {
   }
 
   // Substeps ensure a fast runner cannot tunnel through a thin collision proxy.
-  const steps = Math.max(1, Math.ceil(Math.hypot(s.vx, s.vz) * dt / 0.18));
+  const steps = Math.max(1, Math.ceil((Math.hypot(s.vx, s.vz) * dt) / 0.18));
   const h = dt / steps;
   for (let i = 0; i < steps; i++) {
     let ground = world.height(s.x, s.z);
@@ -52,7 +52,11 @@ export function advanceMotion(s, input, dt, world) {
       const delta = Math.hypot(nx - s.x, nz - s.z);
       const climb = nextFloor - ground;
       // Allow small kerbs and pavement lips; block tall, near-vertical terrain rises.
-      const tooSteep = s.grounded && climb > 0 && climb / Math.max(delta, .001) > MAX_SLOPE && (world.steepAt?.(nx,nz) ?? climb > .24);
+      const tooSteep =
+        s.grounded &&
+        climb > 0 &&
+        climb / Math.max(delta, 0.001) > MAX_SLOPE &&
+        (world.steepAt?.(nx, nz) ?? climb > 0.24);
       const tooHigh = nextFloor - s.y > (s.grounded ? STEP_HEIGHT : 0.05);
       if (tooSteep || tooHigh || world.blocked(nx, nz, s.y)) {
         if (axis === 'x') s.vx = 0;
@@ -63,7 +67,7 @@ export function advanceMotion(s, input, dt, world) {
         ground = nextFloor;
       }
     }
-    const floor = world.support ? world.support(s.x,s.z) : world.height(s.x,s.z);
+    const floor = world.support ? world.support(s.x, s.z) : world.height(s.x, s.z);
     if (s.grounded) {
       if (s.y - floor <= 0.22) {
         s.y = floor;

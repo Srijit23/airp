@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Group, Mesh, Color } from 'three';
 import { TILE, tileAt } from '../data/world.js';
-import { walkIndex } from './walk-surface.js';
+import { walkIndex, postIndex } from './walk-surface.js';
 import { grade } from './network.js';
 import { roadMaterial } from './surface.js';
 
@@ -159,6 +159,7 @@ export class RoadLayer {
         job.z * TILE,
         grade,
       );
+      mesh.userData.posts=postIndex(mesh.geometry,mesh.position.x,mesh.position.z);
       this.root.add(mesh);
       this.meshes.set(path, mesh);
       this.revision++;
@@ -167,6 +168,17 @@ export class RoadLayer {
     } finally {
       this.loading.delete(path);
     }
+  }
+  postAt(x,z,y,radius) {
+    for(let tx=tileAt(x-radius);tx<=tileAt(x+radius);tx++)
+      for(let tz=tileAt(z-radius);tz<=tileAt(z+radius);tz++){
+        const chunk=this.manifest[tx+','+tz];
+        if(!chunk)continue;
+        for(const path of [chunk.base,chunk.detail]){
+          if(this.meshes.get(path)?.userData.posts(x,z,y,radius))return true;
+        }
+      }
+    return false;
   }
   surfaceHeight(x, z, base) {
     const chunk = this.manifest[tileAt(x) + ',' + tileAt(z)];
