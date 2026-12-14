@@ -89,6 +89,9 @@
           ><button data-key="KeyC" aria-label="Descend">−</button>
         </div>
       </div>
+      <div id="play-hud"><span id="game-mode">On foot</span><span id="game-keys"></span></div>
+      <button id="vehicle-action" hidden></button>
+      <output id="dashboard" hidden></output>
       <output id="debug" hidden></output>
       <dialog id="panel">
         <div class="panel-head">
@@ -121,9 +124,9 @@
         </section>
         <section id="settings" hidden>
           <fieldset>
-            <legend>Inspection camera</legend>
+            <legend>Control mode</legend>
             <div class="segments" id="modes">
-              <button data-mode="fly">Free flight</button
+              <button data-mode="player">On foot</button><button data-mode="fly">Free flight</button
               ><button data-mode="ground">Ground level</button>
             </div>
           </fieldset>

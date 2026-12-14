@@ -75,6 +75,7 @@ export class InspectionPanel {
         if (this.dialog.open) return;
         if (e.key === '?') this.open('help');
         if (e.code === 'KeyG') c.setMode(c.mode === 'fly' ? 'ground' : 'fly');
+        if (e.code === 'KeyP') c.setMode('player');
         if (e.code === 'F3') {
           e.preventDefault();
           $('debug').hidden = !$('debug').hidden;
@@ -124,6 +125,10 @@ export class InspectionPanel {
   refresh() {
     const e = this.engine,
       c = e.controls;
+    const playing=c.mode==='player'||c.mode==='drive';
+    document.body.classList.toggle('gameplay',playing);
+    $('game-mode').textContent=c.mode==='drive'?'Driving':'On foot';
+    $('game-keys').textContent=c.mode==='drive'?'W/S  Pedals   ·   A/D  Steer   ·   Space  Handbrake':'WASD  Move   ·   Shift  Run   ·   Space  Jump';
     $('mode-label').textContent =
       c.mode === 'fly' ? 'FREE FLIGHT' : 'GROUND LEVEL';
     $('speed-range').value = c.speed;

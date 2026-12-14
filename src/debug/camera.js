@@ -84,7 +84,9 @@ export class InspectionCamera {
       (e) => {
         if (this.blocked) return;
         e.preventDefault();
-        this.speed = clamp(this.speed * (e.deltaY < 0 ? 1.25 : 0.8), 4, 160);
+        if(this.mode==='player')this.player.distance=clamp(this.player.distance*Math.exp(e.deltaY*.001),2,6);
+        else if(this.mode==='drive')this.vehicle.cameraDistance=clamp(this.vehicle.cameraDistance*Math.exp(e.deltaY*.001),4,11);
+        else this.speed = clamp(this.speed * (e.deltaY < 0 ? 1.25 : 0.8), 4, 160);
         this.changed();
       },
       { passive: false },
@@ -97,11 +99,17 @@ export class InspectionCamera {
     } catch {}
   }
   look(dx, dy) {
+    if(this.mode==='drive'){this.vehicle.look(dx,dy);return;}
     this.yaw -= dx * 0.00215;
     this.pitch = clamp(this.pitch - dy * 0.00215, -1.48, 1.48);
   }
   teleport(station) {
     this.keys.clear();
+    if(this.mode==='player'){
+      this.yaw=station.yaw;this.pitch=clamp(station.pitch,-.35,.05);
+      this.player.warp(station.x,station.z,this);this.changed();return;
+    }
+    if(this.mode==='drive'){this.vehicle.teleport(station,this);this.changed();return;}
     if(this.mode==='ground'){
       const b=this.obstacle?.(station.x,station.z);
       if(b)station={...station,x:b.entrance.x,z:b.entrance.z};
@@ -118,6 +126,8 @@ export class InspectionCamera {
     this.changed();
   }
   get travelSpeed() {
+    if(this.mode==='drive')return Math.abs(this.vehicle.motion.speed);
+    if(this.mode==='player')return this.player.currentSpeed||0;
     return this.mode === 'fly' ? this.speed : clamp(this.speed / 12, 1, 12);
   }
   height(x, z) {
@@ -128,7 +138,15 @@ export class InspectionCamera {
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
   }
   setMode(mode) {
+    if(this.mode===mode)return;
+    if(this.vehicle?.transition || (this.mode==='drive' && !this.vehicle?.leaveForInspection(this)))return;
     this.mode = mode;
+    if(this.player){
+      this.player.root.visible=mode==='player';
+      if(mode==='player'){
+        this.pitch=-.16;this.player.warp(this.camera.position.x,this.camera.position.z,this);
+      }
+    }
     this.keys.clear();
     if (mode === 'ground') {
       const b=this.obstacle?.(this.camera.position.x,this.camera.position.z);
@@ -140,6 +158,13 @@ export class InspectionCamera {
     this.changed();
   }
   update(dt) {
+    if(this.mode==='player' || this.mode==='drive'){
+      if(this.blocked)return;
+      if(this.vehicle?.transition){this.vehicle.updateTransfer(dt,this);return;}
+      if(this.mode==='drive'){this.vehicle.update(dt,this);return;}
+      this.yaw+=(Number(this.keys.has('ArrowLeft'))-Number(this.keys.has('ArrowRight')))*dt*1.55;
+      this.player.update(dt,this);return;
+    }
     const p = this.camera.position,
       k = this.keys;
     if (!this.blocked) {

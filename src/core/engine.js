@@ -1,3 +1,4 @@
+import {CharacterController} from '../player/controller.js';
 import { ForestLayer } from '../forest/layer.js';
 import { TreeShowcase } from '../trees/showcase.js';
 import {PlaceLayer} from '../places/layer.js';
@@ -72,8 +73,11 @@ export class Engine {
     this.controls.obstacle=(x,z)=>buildingAt(x,z,.25);
     this.controls.streetSurface = (x, z, base) =>
       Math.max(this.roads.surfaceHeight(x,z,base),promenadeHeight(x,z)??-Infinity);
+    this.player=new CharacterController(this);
+    await this.player.load();this.controls.player=this.player;this.player.root.visible=false;
     this.quality('medium');
     this.controls.teleport(stations.find((s) => s.id === 'meridian'));
+    if(!new URLSearchParams(location.search).has('inspect'))this.controls.setMode('player');
     this.ui = new InspectionPanel(this);
     this.frames = 0;
     this.period = 0;
@@ -102,7 +106,7 @@ export class Engine {
     const elapsed = this.last ? (time - this.last) / 1000 : 1 / 60;
     this.last = time;
     try {
-      if (!this.waitForTerrain) this.controls.update(Math.min(elapsed, 0.06));
+      if (!this.waitForTerrain) this.controls.update(Math.min(elapsed, this.controls.mode==='player' || this.controls.mode==='drive' ? .1 : .06));
       this.streamer.update(this.camera.position, this.preset);
       this.roads.update(this.camera.position, this.streamer);
       this.forest.update(this.camera, this.streamer, this.presetName, this.canvas.height, elapsed);
@@ -135,6 +139,9 @@ export class Engine {
         this.camera.position,
         this.streamer.loads + this.streamer.unloads + this.roads.revision+this.places.revision + this.showcase.revision + this.forest.revision,
       );
+      if((this.controls.mode==='player'||this.controls.mode==='drive') && time-(this.lastActorShadow||0)>100){
+        this.atmosphere.sun.shadow.needsUpdate=true;this.lastActorShadow=time;
+      }
       this.renderer.render(this.scene, this.camera);
       this.frames++;
       this.period += elapsed;
@@ -164,6 +171,7 @@ export class Engine {
     this.canvas.removeEventListener('webglcontextlost', this.contextLost);
     this.ui?.dispose();
     this.controls?.dispose();
+    this.player?.dispose();
     this.streamer?.dispose();
     this.roads?.dispose();
     this.showcase?.clear();
