@@ -63,3 +63,9 @@ manifest['player-maya'] = {
   url: import.meta.env.BASE_URL + 'assets/player/maya.glb', license: 'CC0-1.0',
   source: 'https://www.innerscene.com/tools/library/3d-parts/locomotion-collection-maya-3d-person-animated-1499b2fd',
 };
+
+manifest['car-concept'] = {
+  id: 'car-concept', type: 'gltf', category: 'vehicle', meshopt: true,
+  url: import.meta.env.BASE_URL + 'assets/vehicles/concept.glb', license: 'CC-BY-4.0',
+  source: 'https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept',
+};

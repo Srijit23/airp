@@ -1,3 +1,4 @@
+import {VehicleController} from '../vehicles/controller.js';
 import {CharacterController} from '../player/controller.js';
 import { ForestLayer } from '../forest/layer.js';
 import { TreeShowcase } from '../trees/showcase.js';
@@ -75,7 +76,10 @@ export class Engine {
     this.controls.streetSurface = (x, z, base) =>
       Math.max(this.roads.surfaceHeight(x,z,base),promenadeHeight(x,z)??-Infinity);
     this.player=new CharacterController(this);
-    await this.player.load();this.controls.player=this.player;this.player.root.visible=false;
+    this.vehicle=new VehicleController(this);
+    await Promise.all([this.player.load(),this.vehicle.load()]);
+    this.controls.vehicle=this.vehicle;
+    this.controls.player=this.player;this.player.root.visible=false;
     this.quality('medium');
     this.controls.teleport(stations.find((s) => s.id === 'meridian'));
     if(!new URLSearchParams(location.search).has('inspect'))this.controls.setMode('player');
@@ -121,6 +125,7 @@ export class Engine {
         this.streamer.covered && this.forest.arrivalReady &&
         this.roads.nearReady && (!this.showcase.active || this.showcase.ready)
       ) {
+        this.vehicle.place();
         // Finalize spawn against the resident pavement and freshly loaded trunks.
         if(this.controls.mode==='player'){
           const {x,z}=this.player.motion;
@@ -177,6 +182,7 @@ export class Engine {
     this.canvas.removeEventListener('webglcontextlost', this.contextLost);
     this.ui?.dispose();
     this.controls?.dispose();
+    this.vehicle?.dispose();
     this.player?.dispose();
     this.streamer?.dispose();
     this.roads?.dispose();
