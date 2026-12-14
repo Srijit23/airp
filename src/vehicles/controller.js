@@ -1,5 +1,9 @@
+import { Vector3 } from 'three';
 import { CarModel } from './model.js';
-import { stations } from '../data/world.js';
+import { stations, clamp, plannedHalfSize } from '../data/world.js';
+import { FixedClock, lerp, turn } from '../gameplay/clock.js';
+import { boom } from '../player/boom.js';
+import { advanceVehicle, offset, vehicleState, wheelPose, HALF_WIDTH, NOSE, TAIL } from './physics.js';
 
 export class VehicleController {
   constructor(engine) {
@@ -8,20 +12,28 @@ export class VehicleController {
     this.world.vehicle = this;
     const start = stations.find((s) => s.id === 'meridian');
     const yaw = -0.298;
-    this.motion = {
-      x: start.x + 2.1 * Math.cos(yaw) - 3.9 * Math.sin(yaw),
-      z: start.z - 2.1 * Math.sin(yaw) - 3.9 * Math.cos(yaw),
-      yaw,
-    };
+    const p = offset({ ...start, yaw }, 2.1, 3.9);
+    this.motion = vehicleState(p.x, p.z, yaw);
+    this.clock = new FixedClock();
+    this.target = new Vector3();
+    this.eye = new Vector3();
+    this.orbit = 0;
+    this.pitch = 0.19;
+    this.cameraDistance = 5.6;
+    this.view = 0;
+    this.cameraYaw = yaw;
   }
   async load() {
     this.model = new CarModel(this.engine, await this.engine.assets.acquire('car-concept'));
     this.place();
   }
   place() {
-    const { x, z, yaw } = this.motion;
-    this.model.root.position.set(x, this.world.height(x, z), z);
-    this.model.root.rotation.y = yaw;
+    const s = this.motion;
+    s.y = this.world.height(s.x, s.z);
+    this.previous = { ...s };
+    this.cameraYaw = s.yaw;
+    this.clock.remainder = 0;
+    this.render(1);
   }
   occupies(x, z, r) {
     const p = this.motion,
@@ -29,7 +41,102 @@ export class VehicleController {
       s = Math.sin(p.yaw);
     const a = (x - p.x) * c - (z - p.z) * s;
     const b = -(x - p.x) * s - (z - p.z) * c;
-    return Math.abs(a) < 1.13 + r && b < 2.33 + r && b > -2.03 - r;
+    return Math.abs(a) < HALF_WIDTH + r && b < NOSE + r && b > -TAIL - r;
+  }
+  get stopped() {
+    return Math.abs(this.motion.speed) < 0.35;
+  }
+  get eligible() {
+    const p = this.engine.player.motion;
+    if (!p?.grounded || !this.stopped) return false;
+    const door = offset(this.motion, -1.85, 0);
+    return Math.hypot(p.x - door.x, p.z - door.z) < 1.55 && Math.abs(p.y - this.motion.y) < 0.8;
+  }
+  blocked(x, z) {
+    return (
+      Math.max(Math.abs(x), Math.abs(z)) > plannedHalfSize - 3 ||
+      this.world.blocked(x, z, this.world.height(x, z), true)
+    );
+  }
+  toggle(c) {
+    if (c.mode === 'drive') {
+      if (!this.stopped) return;
+      const q = offset(this.motion, -2, 0);
+      if (this.blocked(q.x, q.z)) return;
+      c.mode = 'player';
+      c.player.root.visible = true;
+      c.player.warp(q.x, q.z, c);
+    } else if (c.mode === 'player' && this.eligible) {
+      c.mode = 'drive';
+      c.player.root.visible = false;
+      this.camera(c, 0);
+    }
+    c.keys.clear();
+    c.changed();
+  }
+  leaveForInspection() {
+    return this.stopped;
+  }
+  teleport(station, c) {
+    if (this.blocked(station.x, station.z)) return;
+    this.motion = vehicleState(station.x, station.z, station.yaw);
+    this.place();
+    this.camera(c, 0);
+  }
+  look(dx, dy) {
+    this.orbit -= dx * 0.0025;
+    this.pitch = clamp(this.pitch + dy * 0.0025, 0.015, 0.88);
+    this.orbitTime = 1.4;
+  }
+  camera(c, dt) {
+    const car = this.model.root,
+      p = car.position;
+    this.cameraYaw = turn(this.cameraYaw, car.rotation.y, dt ? 1 - Math.exp(-6 * dt) : 1);
+    if (this.orbitTime > 0) this.orbitTime -= dt;
+    else if (Math.abs(this.motion.speed) > 1) this.orbit = turn(this.orbit, 0, 1 - Math.exp(-3 * dt));
+    const yaw = this.cameraYaw + this.orbit;
+    const pitch = this.pitch + [0, 0.18, 0.035][this.view];
+    const distance = this.cameraDistance * [1, 1.45, 0.77][this.view];
+    const d = Math.cos(pitch) * distance;
+    this.target.set(p.x, p.y + 1.14, p.z);
+    this.eye.set(
+      p.x + Math.sin(yaw) * d,
+      this.target.y + Math.sin(pitch) * distance,
+      p.z + Math.cos(yaw) * d,
+    );
+    boom(c.camera, this.target, this.eye, this.world, dt, 14);
+    c.yaw = yaw;
+    c.pitch = -pitch;
+  }
+  render(alpha) {
+    const a = this.previous,
+      b = this.motion;
+    const sample = (k) => lerp(a[k], b[k], alpha);
+    const root = this.model.root;
+    root.position.set(sample('x'), sample('y'), sample('z'));
+    root.rotation.y = sample('yaw');
+    for (const [i, w] of this.model.wheels.entries()) {
+      const p = wheelPose(i, sample('steer'), sample('travel'), sample('turnDistance'));
+      w.steering.rotation.y = p.heading;
+      w.rolling.rotation.x = p.roll;
+    }
+  }
+  update(dt, c) {
+    const keys = c.keys;
+    const input = {
+      drive: +keys.has('KeyW') - +keys.has('KeyS'),
+      steer: +keys.has('KeyA') - +keys.has('KeyD'),
+      brake: keys.has('Space'),
+    };
+    const start = performance.now();
+    const alpha = this.clock.tick(dt, (h) => {
+      Object.assign(this.previous, this.motion);
+      advanceVehicle(this.motion, input, h, this);
+      this.motion.y = this.world.height(this.motion.x, this.motion.z);
+    });
+    this.physicsMs = performance.now() - start;
+    this.render(alpha);
+    this.camera(c, dt);
   }
   dispose() {
     this.model?.dispose();

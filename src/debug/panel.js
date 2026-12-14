@@ -34,6 +34,7 @@ export class InspectionPanel {
     this.dialog = $('panel');
     for (const t of ['atlas', 'settings', 'help'])
       $(t + '-btn').onclick = () => this.open(t);
+    $('vehicle-action').onclick=()=>{engine.canvas.focus();c.vehicle.toggle(c);};
     $('mini-btn').onclick = () => this.open('atlas');
     $('close').onclick = () => this.close();
     this.dialog.addEventListener('close', () => {
@@ -73,6 +74,10 @@ export class InspectionPanel {
           this.dialog.open ? this.close() : this.open('atlas');
         }
         if (this.dialog.open) return;
+        if(!engine.waitForTerrain && !c.blocked){
+          if(e.code==='KeyE')c.vehicle.toggle(c);
+          if(e.code==='KeyC' && c.mode==='drive')c.vehicle.view=(c.vehicle.view+1)%3;
+        }
         if (e.key === '?') this.open('help');
         if (e.code === 'KeyG') c.setMode(c.mode === 'fly' ? 'ground' : 'fly');
         if (e.code === 'KeyP') c.setMode('player');
@@ -150,6 +155,14 @@ export class InspectionPanel {
     const e = this.engine,
       c = e.controls,
       p = e.camera.position;
+    const drive=c.mode==='drive',available=c.mode==='player' && c.vehicle.eligible;
+    $('vehicle-action').hidden=!(drive || available);
+    $('vehicle-action').textContent=drive?(c.vehicle.stopped?'E   Exit car':'Stop to exit'):'E   Enter car';
+    $('dashboard').hidden=!drive;
+    if(drive){
+      const m=c.vehicle.motion;
+      $('dashboard').textContent=Math.round(Math.abs(m.speed)*3.6)+' km/h   '+(m.brake?'HOLD':m.speed<-.1?'R':m.speed>.1?'D':'N');
+    }
     $('region-name').textContent=regionAt(p.x,p.z);
     const nearest = stations.reduce((a, s) =>
       Math.hypot(p.x - a.x, p.z - a.z) < Math.hypot(p.x - s.x, p.z - s.z)
