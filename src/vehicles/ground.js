@@ -4,7 +4,13 @@ import { WHEELBASE, TRACK, HALF_WIDTH, TAIL, NOSE, offset } from './physics.js';
 
 const halfTrack = TRACK / 2,
   halfBase = WHEELBASE / 2;
-const probes = [];
+const probes = [
+  [0, 0],
+  [0, 0.65],
+  [0, -0.65],
+  [0, 1.3],
+  [0, -1.3],
+];
 for (let i = 0; i <= 6; i++) {
   const forward = -TAIL + 0.26 + (i * (NOSE + TAIL - 0.52)) / 6;
   probes.push([HALF_WIDTH - 0.26, forward], [0.26 - HALF_WIDTH, forward]);

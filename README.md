@@ -1,12 +1,34 @@
 # AIRP · World Explorer
 
-**AIRP now has a 94.63 km² playable world.** Start on Basin Boulevard in Kestrel Basin, walk through Linden Ward, then follow South Pass Highway through Alder Vale to the coast. Press **G** for eye-level exploration or **M** to jump to a named destination.
+**AIRP now has a 94.63 km² playable world.** Start on Basin Boulevard in Kestrel Basin, walk through Linden Ward, then follow South Pass Highway through Alder Vale to the coast. Use **M** to jump to a named destination.
 
 ![Production views of Kestrel Basin, Silverpine Forest and Saltwood Strand](docs/phase3/world-survey.jpg)
 
+## Phase 5 playtest
+
+Start on foot at Meridian Junction. Walk forward for about two seconds until the **E** prompt appears. Either side of the parked teal coupe works. Stop the car to exit. If a door is blocked, AIRP tries the other side.
+
+| Action | Controls |
+| --- | --- |
+| Walk, run, jump | WASD, hold Shift, tap Space |
+| Orbit and zoom | Click and move the mouse, scroll to adjust distance, Esc to release |
+| Enter or exit | E while beside the car or stopped inside |
+| Accelerate, brake or reverse | W, S |
+| Steer and handbrake | A / D, Space |
+| Cycle chase views, recover to a clear lane | C, R |
+| Start inspection, toggle ground and flight | G while stopped, then G |
+| Return on foot at the inspection point | P on dry land |
+| Atlas, telemetry, help | M, F3, ? |
+
+Atlas travel on foot moves Maya. Driving to a destination through the atlas takes the car with you. For the original inspection startup use `?inspect=1`. Vehicle travel and recovery use nearby safe lanes where available. The vehicle stays parked if you leave it behind on foot.
+
+Run `npm run test:gameplay` with Playwright Chromium installed or set `CHROME_PATH`. The test checks the production entry and then exercises the simulation with phase-specific checks in development. `node scripts/gameplay-perf.js` measures a fixed city view. Set `AIRP_BENCH_ROOT` to a baseline checkout with dependencies installed for comparison.
+
+[Character and animation credits](public/assets/player/CREDITS.txt) · [Vehicle credits](public/assets/vehicles/CREDITS.txt)
+
 ### Phase 4A tree showcase
 
-Press **M**, choose **Tree Model Showcase**, and press **G** to inspect the bark and branches at eye level. The clearing above Juniper Heights has three examples each of oak, pine, spruce, birch and umbrella-thorn acacia. Fly up and back to compare the crowns and their distance models.
+Press **M**, choose **Tree Model Showcase**, then use **G** for flight and **G** again for eye-level inspection. The clearing above Juniper Heights has three examples each of oak, pine, spruce, birch and umbrella-thorn acacia. Fly up and back to compare the crowns and their distance models.
 
 [In-game screenshots](docs/trees) · [Model credits, dimensions and triangle counts](ASSETS.md#phase-4a-showcase-trees)
 
@@ -22,7 +44,7 @@ Run `npm test` for asset and placement checks. With Chromium installed, `npm run
 | Streets | 121 connected road segments and 19.54 km of centerline. Regional routes add 9.56 km beyond the Phase 2 network. |
 | Landscape and water | Instanced broadleaf trees, conifers, palms, shrubs and ground plants. The southern coastline has wet sand, animated waves and an accessible boardwalk. Twenty-nine properties have pool basins with independently animated water. |
 
-The built-up areas follow the basin-to-coast corridor. Much of the northern and western terrain is forest or high ground. Buildings have exterior shells, foundations, street-facing access records and ground-camera collision proxies. Specialist city interiors, traffic and characters are future work.
+The built-up areas follow the basin-to-coast corridor. Much of the northern and western terrain is forest or high ground. Buildings have exterior shells, foundations, street-facing access records and ground-camera collision proxies. Specialist city interiors, traffic and NPCs are future work.
 
 ## Run locally
 

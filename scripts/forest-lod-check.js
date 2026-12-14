@@ -39,7 +39,7 @@ try {
   page.on('response', (r) => {
     if (r.status() >= 400) errors.push(r.status() + ' ' + r.url());
   });
-  await page.goto('http://127.0.0.1:' + server.httpServer.address().port);
+  await page.goto('http://127.0.0.1:' + server.httpServer.address().port + '/?inspect=1');
   await page.waitForFunction(() => window.airp && !airp.waitForTerrain);
   await page.evaluate(async () => {
     const e = airp;

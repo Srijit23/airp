@@ -736,5 +736,43 @@ body.locked .controls > span:nth-child(2) {
 .gameplay #mini-map {position:absolute;width:225px;height:128px;max-width:none;left:50%;top:0;transform:translateX(-50%)}
 .gameplay .map-expand,.gameplay .map-scale {display:none}
 #vehicle-action {left:50%;bottom:12%;transform:translateX(-50%);background:#151d19e8;padding:9px 16px;border:1px solid #ffffff60;border-radius:5px}
-#dashboard {right:22px;bottom:26px;background:#151d19cc;padding:12px 18px;border-radius:6px;font-variant-numeric:tabular-nums;white-space:pre}
-@media(max-width:650px){#game-keys{display:none}.gameplay .mini{bottom:58px;left:12px}}
+#dashboard {
+  --arc: 0deg;
+  right: 24px;
+  bottom: 25px;
+  width: clamp(112px,13vw,156px);
+  aspect-ratio: 1;
+  font-size: clamp(11px,1.1vw,14px);
+  font-variant-numeric: tabular-nums;
+  border-radius: 50%;
+  background: radial-gradient(ellipse,#101918b8 10%,#10181793 52%,transparent 72%);
+  align-items:center;
+  justify-content:center;
+  flex-direction:column;
+  pointer-events:none;
+}
+#dashboard:not([hidden]) {display:flex}
+#dashboard::before,#dashboard::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  border-radius:50%;
+  background:conic-gradient(from 225deg,#cdef85 0 var(--arc),#ffffff60 var(--arc) 236deg,#fc735b 236deg 270deg,transparent 270deg);
+  mask:radial-gradient(closest-side,transparent 93%,#000 94% 99%,transparent 100%);
+}
+#dashboard::after {
+  inset:7%;
+  background:repeating-conic-gradient(from 225deg,#fffe 0deg 1.3deg,transparent 1.3deg 10deg);
+  mask:radial-gradient(closest-side,transparent 90%,#000 91% 98%,transparent 99%);
+  clip-path:polygon(0 0,100% 0,100% 100%,50% 50%,0 100%);
+}
+#velocity {font-size:3em;line-height:1;font-style:italic;font-weight:600;letter-spacing:-.04em}
+#dashboard span,#handbrake {font-size:.82em;letter-spacing:.15em;text-transform:uppercase;font-weight:600}
+#gear {margin-top:6%;border:1px solid #fffa;border-radius:5px;width:1.55em;text-align:center;line-height:1.45em}
+#handbrake {position:absolute;bottom:-.4em;color:#ffb990;background:#251610e6;border-radius:3px;padding:3px 6px}
+@media(max-width:730px){
+  #game-keys {display:none}
+  .gameplay .mini {bottom:58px;left:12px}
+  #dashboard{right:12px}
+  #vehicle-action{bottom:42%;white-space:nowrap}
+}

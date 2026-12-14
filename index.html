@@ -91,7 +91,10 @@
       </div>
       <div id="play-hud"><span id="game-mode">On foot</span><span id="game-keys"></span></div>
       <button id="vehicle-action" hidden></button>
-      <output id="dashboard" hidden></output>
+      <div id="dashboard" hidden aria-label="Speedometer">
+        <strong id="velocity">0</strong><span>km/h</span>
+        <b id="gear">N</b><small id="handbrake" hidden>Handbrake</small>
+      </div>
       <output id="debug" hidden></output>
       <dialog id="panel">
         <div class="panel-head">
@@ -156,6 +159,11 @@
         </section>
         <section id="help" hidden>
           <dl>
+            <dt>On foot / jump / run</dt><dd>P / Space / Shift</dd>
+            <dt>Enter or exit when stopped</dt><dd>E</dd>
+            <dt>Accelerate / brake or reverse</dt><dd>W / S</dd>
+            <dt>Steer / handbrake</dt><dd>A D / Space</dd>
+            <dt>Chase view / recover car</dt><dd>C / R</dd>
             <dt>Move</dt>
             <dd>W A S D</dd>
             <dt>Look around</dt>
@@ -164,7 +172,7 @@
             <dd>Space / C or Ctrl</dd>
             <dt>Boost movement</dt>
             <dd>Shift</dd>
-            <dt>Adjust speed</dt>
+            <dt>Zoom / flight speed</dt>
             <dd>Mouse wheel</dd>
             <dt>Flight / ground camera</dt>
             <dd>G</dd>
@@ -174,6 +182,8 @@
             <dd>F3</dd>
             <dt>Release mouse / close</dt>
             <dd>Esc</dd>
+            <dt>Gameplay credits</dt>
+            <dd><a href="./assets/player/CREDITS.txt" target="_blank" rel="noopener">Maya</a> · <a href="./assets/vehicles/CREDITS.txt" target="_blank" rel="noopener">Car Concept</a></dd>
             <dt>Showcase tree models</dt>
             <dd><a href="./assets/trees/CREDITS.txt" target="_blank" rel="noopener">Artist credits and license</a></dd>
           </dl>

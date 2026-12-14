@@ -10,6 +10,7 @@
     "test": "node --test test/*.test.js",
     "test:trees": "npm run build && node scripts/tree-browser-check.js",
     "test:browser": "npm run build && node scripts/browser-check.js",
+    "test:gameplay": "npm run build && node scripts/gameplay-browser-check.js",
     "test:forests": "node scripts/forest-browser-check.js"
   },
   "dependencies": {

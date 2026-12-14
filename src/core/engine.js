@@ -1,3 +1,4 @@
+import { ContactShadows } from '../gameplay/contact.js';
 import {VehicleController} from '../vehicles/controller.js';
 import {CharacterController} from '../player/controller.js';
 import { ForestLayer } from '../forest/layer.js';
@@ -78,6 +79,7 @@ export class Engine {
     this.player=new CharacterController(this);
     this.vehicle=new VehicleController(this);
     await Promise.all([this.player.load(),this.vehicle.load()]);
+    this.contacts=new ContactShadows(this.scene);
     this.controls.vehicle=this.vehicle;
     this.controls.player=this.player;this.player.root.visible=false;
     this.quality('medium');
@@ -126,7 +128,14 @@ export class Engine {
         this.streamer.covered && this.forest.arrivalReady &&
         this.roads.nearReady && (!this.showcase.active || this.showcase.ready)
       ) {
-        this.vehicle.place();
+        if(this.controls.mode==='drive' || this.camera.position.distanceToSquared(this.vehicle.model.root.position)<120**2){
+          this.vehicle.place();
+          if(this.controls.mode==='drive'){
+            const v=this.vehicle,s=v.motion;
+            if(v.ground.blocked(s.x,s.z,s.yaw))v.recover(this.controls);
+            v.camera(this.controls,0);
+          }
+        }
         // Finalize spawn against the resident pavement and freshly loaded trunks.
         if(this.controls.mode==='player'){
           const {x,z}=this.player.motion;
@@ -151,7 +160,17 @@ export class Engine {
         this.camera.position,
         this.streamer.loads + this.streamer.unloads + this.roads.revision+this.places.revision + this.showcase.revision + this.forest.revision,
       );
-      if((this.controls.mode==='player'||this.controls.mode==='drive') && time-(this.lastActorShadow||0)>100){
+      const playing=this.controls.mode==='player'||this.controls.mode==='drive';
+      const car=this.vehicle.model.root;
+      const nearby=playing && this.camera.position.distanceToSquared(car.position)<320**2;
+      if(nearby && !car.visible && this.controls.mode==='player')this.vehicle.place();
+      if (nearby) this.vehicle.model.preparePaint(this.renderer);
+      if(car.visible!==nearby)this.atmosphere.sun.shadow.needsUpdate=true;
+      car.visible=nearby;
+      this.contacts.update(this.controls);
+      this.ui.gameplay();
+      const moving=this.vehicle.transition || (this.controls.mode==='player' ? this.player.currentSpeed>0 || !this.player.motion.grounded : !this.vehicle.stopped);
+      if(playing && time-(this.lastActorShadow||0)>(moving?99:480)){
         this.atmosphere.sun.shadow.needsUpdate=true;this.lastActorShadow=time;
       }
       this.renderer.render(this.scene, this.camera);
@@ -183,6 +202,7 @@ export class Engine {
     this.canvas.removeEventListener('webglcontextlost', this.contextLost);
     this.ui?.dispose();
     this.controls?.dispose();
+    this.contacts?.dispose();
     this.vehicle?.dispose();
     this.player?.dispose();
     this.streamer?.dispose();

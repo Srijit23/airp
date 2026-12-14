@@ -34,7 +34,7 @@ try {
     await page.locator('#stations').getByRole('button', { name, exact: true }).click();
     await ready();
   }
-  await page.goto(url(prod));
+  await page.goto(url(prod)+'/?inspect=1');
   await ready();
   assert.equal(requests.length, 0, 'No tree downloads at the city spawn');
   await visit('Tree Model Showcase');
@@ -45,7 +45,7 @@ try {
   await page.screenshot({ path: out + '/atlas-arrival.jpg', quality: 90 });
   console.log('Production atlas loaded all five local GLBs.');
 
-  await page.goto(url(dev));
+  await page.goto(url(dev)+'/?inspect=1');
   await ready();
   await visit('Tree Model Showcase');
   await page.waitForFunction(() => window.airp?.showcase.ready && airp.streamer.settled);

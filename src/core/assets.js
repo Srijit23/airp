@@ -46,9 +46,9 @@ export class AssetManager {
       dispose: () => {
         const bitmaps = new Set();
         for (const resource of resources) {
-          // These bitmaps come from the tree GLB's private embedded buffer views.
+          // These bitmaps come from private embedded GLB buffer views.
           // Three releases GPU textures on dispose; the bitmap also owns decoded pixels.
-          if (spec.category === 'tree' && resource.isTexture && resource.image?.close)
+          if (['tree','player','vehicle'].includes(spec.category) && resource.isTexture && resource.image?.close)
             bitmaps.add(resource.image);
           resource.dispose();
         }

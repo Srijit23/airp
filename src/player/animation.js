@@ -1,4 +1,4 @@
-import { AnimationClip, AnimationMixer, Box3, QuaternionKeyframeTrack, Vector3 } from 'three';
+import { AnimationClip, AnimationMixer, Box3, LoopOnce, Vector3 } from 'three';
 
 // Sample the licensed sit/stand performance on its original rig. The first
 // half supplies entry, the reverse supplies exit, and its middle pose is seated.
@@ -26,23 +26,30 @@ export class PlayerAnimation {
       scale = 1.7 / size.y;
     model.scale.multiplyScalar(scale);
     model.position.y -= box.min.y * scale;
-    // Additional joint-keyed clips use the same rig and rest orientation as idle.
-    const pose = (name, angles) => {
-      const tracks = [];
-      for (const [boneName, angle] of Object.entries(angles)) {
-        const bone = model.getObjectByName(boneName);
-        if (!bone) continue;
-        const rest = bone.quaternion.clone();
-        bone.rotateX(angle);
-        const q = bone.quaternion.toArray();
-        bone.quaternion.copy(rest);
-        tracks.push(new QuaternionKeyframeTrack(boneName + '.quaternion', [0, 0.45], [...q, ...q]));
-      }
-      this.actions.set(name, this.mixer.clipAction(new AnimationClip(name, 0.45, tracks)));
+    // No dedicated jump was shipped. Retime full skeleton samples so the
+    // hands and shoulders keep animating instead of reverting to bind pose.
+    const run = clips.find((c) => c.name === 'Run');
+    const phase = (name, source, times, samples) => {
+      const tracks = source.tracks.map((track) => {
+        const curve = track.createInterpolant();
+        // Keep the leading hand opposite the raised knee.
+        const offset = source === run && /arm|hand|clavicle/.test(track.name) ? 1 / 3 : 0;
+        const values = samples.flatMap((t) => Array.from(curve.evaluate(t + offset)));
+        return new track.constructor(track.name, times, values);
+      });
+      const action = this.mixer.clipAction(new AnimationClip(name, times.at(-1), tracks));
+      action.setLoop(LoopOnce, 1);
+      action.clampWhenFinished = true;
+      this.actions.set(name, action);
     };
-    pose('Takeoff', { thigh_l: -0.25, thigh_r: -0.22, calf_l: 0.42, calf_r: 0.43 });
-    pose('Air', { thigh_l: -0.52, thigh_r: -0.26, calf_l: 0.72, calf_r: 0.52, spine_01: 0.08 });
-    pose('Land', { thigh_l: -0.36, thigh_r: -0.36, calf_l: 0.6, calf_r: 0.6, spine_01: 0.12 });
+    phase('Takeoff', run, [0, 0.055, 0.11], [0.045, 0.075, 0.095]);
+    phase('Air', run, [0, 0.23, 0.47, 0.61], [0.095, 0.128, 0.152, 0.186]);
+    phase(
+      'Land',
+      sit,
+      [0, 0.075, 0.16],
+      [0.39, 0.46, 0.28].map((f) => f * this.seatTime),
+    );
   }
   play(name, fade = 0.16, rate = 1) {
     const a = this.actions.get(name);
@@ -53,7 +60,7 @@ export class PlayerAnimation {
       this.current = a;
       this.name = name;
     }
-    a.paused = false;
+    if (a.loop !== LoopOnce) a.paused = false;
     a.setEffectiveTimeScale(rate);
   }
   seat(progress, dt) {

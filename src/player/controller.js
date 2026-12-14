@@ -58,7 +58,7 @@ export class CharacterController {
     this.previous = { ...this.motion };
     this.clock.remainder = 0;
     this.heading = c.yaw + Math.PI;
-    this.root.rotation.y = this.heading;
+    this.root.rotation.set(0, this.heading, 0);
     this.root.position.set(x, this.motion.y, z);
     this.currentSpeed = 0;
     this.landing = 0;
@@ -116,7 +116,7 @@ export class CharacterController {
         Math.atan2(s.vx, s.vz) + (back ? Math.PI : 0),
         1 - Math.exp(-14 * dt),
       );
-    this.root.rotation.y = this.heading;
+    this.root.rotation.set(0, this.heading, 0);
     let clip = 'Idle_Standing',
       rate = 1;
     if (!s.grounded) clip = s.vy > 3.5 ? 'Takeoff' : 'Air';
@@ -126,7 +126,7 @@ export class CharacterController {
       rate = (back ? -1 : 1) * Math.max(0.32, this.currentSpeed / (clip === 'Run' ? 4.5 : 1.3));
     }
     const now = performance.now();
-    this.animation.play(clip, 0.13, rate);
+    this.animation.play(clip, clip === 'Takeoff' || clip === 'Land' ? 0.065 : 0.13, rate);
     this.animation.update(dt);
     this.animationMs = performance.now() - now;
     this.camera(c, dt);

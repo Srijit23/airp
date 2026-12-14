@@ -54,6 +54,10 @@ export class InspectionPanel {
     document.querySelectorAll('[data-mode]').forEach(
       (b) =>
         (b.onclick = () => {
+          if(c.mode==='drive' && b.dataset.mode==='player'){
+            this.close();
+            c.suspend(false);
+          }
           c.setMode(b.dataset.mode);
           this.refresh();
         }),
@@ -134,7 +138,7 @@ export class InspectionPanel {
     const playing=c.mode==='player'||c.mode==='drive';
     document.body.classList.toggle('gameplay',playing);
     $('game-mode').textContent=c.mode==='drive'?'Driving':'On foot';
-    $('game-keys').textContent=c.mode==='drive'?'W/S  Pedals   ·   A/D  Steer   ·   Space  Handbrake':'WASD  Move   ·   Shift  Run   ·   Space  Jump';
+    $('game-keys').textContent=c.mode==='drive'?'W/S  Pedals  ·  A/D  Steer  ·  Space  Handbrake  ·  C  View  ·  R  Recover':'WASD  Move   ·   Shift  Run   ·   Space  Jump';
     $('mode-label').textContent =
       c.mode === 'fly' ? 'FREE FLIGHT' : 'GROUND LEVEL';
     $('speed-range').value = c.speed;
@@ -158,21 +162,27 @@ export class InspectionPanel {
     const available=c.mode==='player' && v.eligible;
     const prompt=performance.now()<v.obstructedUntil?'Door obstructed':drive?'E   Exit car':'E   Enter car';
     const action=$('vehicle-action');
-    action.hidden=!!v.transition || !(drive?v.stopped:available);
+    const hide=!!v.transition || !(drive?v.stopped:available);
+    if(action.hidden!==hide)action.hidden=hide;
     if(action.textContent!==prompt)action.textContent=prompt;
     const dash=$('dashboard');
-    dash.hidden=!drive || !!v.transition;
+    if(dash.hidden!==(!drive||!!v.transition))dash.hidden=!drive||!!v.transition;
     if(drive){
       const m=v.motion;
-      const label=Math.round(Math.abs(m.speed)*3.6)+' km/h   '+(m.brake?'HOLD':m.speed<-.1?'R':m.speed>.1?'D':'N');
-      if(dash.textContent!==label)dash.textContent=label;
+      const speed=Math.round(Math.abs(m.speed)*3.6);
+      const gear=m.speed<-.1?'R':m.speed>.1?'D':'N';
+      if($('velocity').textContent!==String(speed)){
+        $('velocity').textContent=speed;
+        dash.style.setProperty('--arc', Math.min(270,speed*2)+'deg');
+      }
+      if($('gear').textContent!==gear)$('gear').textContent=gear;
+      if($('handbrake').hidden===m.brake)$('handbrake').hidden=!m.brake;
     }
   }
   update(fps, ms) {
     const e = this.engine,
       c = e.controls,
       p = e.camera.position;
-    this.gameplay();
     $('region-name').textContent=regionAt(p.x,p.z);
     const nearest = stations.reduce((a, s) =>
       Math.hypot(p.x - a.x, p.z - a.z) < Math.hypot(p.x - s.x, p.z - s.z)
@@ -222,6 +232,10 @@ export class InspectionPanel {
         r.memory.textures +
           ' GPU textures    DPR ' +
           e.renderer.getPixelRatio().toFixed(2),
+        ...(c.mode==='player' || c.mode==='drive' ? [
+          (c.mode==='player'?e.player.physicsMs:e.vehicle.physicsMs||0).toFixed(2)+' ms physics    '+
+          (c.mode==='player'?e.player.animationMs.toFixed(2)+' ms animation':'driving')
+        ]:[]),
         ...(e.forest.stats ? [
           e.forest.stats.instances.toLocaleString() + ' forest trees in ' + e.forest.stats.chunks + ' resident tiles',
           e.forest.stats.near + ' near meshes    ' + e.forest.stats.mid + ' mid meshes    ' +

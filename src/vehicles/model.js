@@ -41,9 +41,13 @@ export class CarModel {
       return { steering, rolling, front: i < 2, restY: steering.position.y };
     });
 
+    engine.scene.add(this.root);
+  }
+  preparePaint(renderer) {
+    if (this.environment) return;
     // Local paint and glass reflections only. Leave the world lighting alone.
     const studio = new RoomEnvironment(),
-      generator = new PMREMGenerator(engine.renderer);
+      generator = new PMREMGenerator(renderer);
     this.environment = generator.fromScene(studio, 0.035, 0.1, 100, { size: 64 });
     studio.dispose();
     generator.dispose();
@@ -58,11 +62,10 @@ export class CarModel {
         part.material.forceSinglePass = true;
       }
     });
-    engine.scene.add(this.root);
   }
   dispose() {
     this.root.removeFromParent();
-    this.environment.dispose();
+    this.environment?.dispose();
     this.handle.release();
   }
 }

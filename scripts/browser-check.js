@@ -54,7 +54,7 @@ try {
   async function close() {
     await page.locator('#close').click();
   }
-  await page.goto(address(prod));
+  await page.goto(address(prod)+'/?inspect=1');
   await ready();
   await page.keyboard.press('F3');
   await page.waitForFunction(() =>
@@ -178,7 +178,7 @@ try {
     await page.screenshot({ path: out + '/' + file + '.jpg', quality: 91 });
   }
   await page.setViewportSize({ width: 600, height: 380 });
-  await page.goto(address(dev));
+  await page.goto(address(dev)+'/?inspect=1');
   await ready();
   await page.waitForFunction(() => window.airp?.streamer.settled, null, {
     timeout: 120000,
