@@ -24,7 +24,7 @@ Atlas travel on foot moves Maya. Driving to a destination through the atlas take
 
 Run `npm run test:gameplay` with Playwright Chromium installed or set `CHROME_PATH`. The test checks the production entry and then exercises the simulation with phase-specific checks in development. `node scripts/gameplay-perf.js` measures a fixed city view. Set `AIRP_BENCH_ROOT` to a baseline checkout with dependencies installed for comparison.
 
-[Character and animation credits](public/assets/player/CREDITS.txt) · [Vehicle credits](public/assets/vehicles/CREDITS.txt)
+[Gameplay recording and screenshots](docs/phase5/README.md) · [Character and animation credits](public/assets/player/CREDITS.txt) · [Vehicle credits](public/assets/vehicles/CREDITS.txt)
 
 ### Phase 4A tree showcase
 
