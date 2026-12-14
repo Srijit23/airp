@@ -50,3 +50,36 @@ test('all wheels roll with actual signed distance and only front wheels steer', 
   assert.ok(wheelPose(0, 0.3, 4, 0.4).heading > wheelPose(1, 0.3, 4, 0.4).heading);
   assert.ok(wheelPose(2, 0.3, 4, 0.4).roll > wheelPose(3, 0.3, 4, 0.4).roll);
 });
+
+import { VehicleGround, suspend } from '../src/vehicles/ground.js';
+
+test('wheel contacts follow grade and independent bank, and the suspension settles', () => {
+  const ground = new VehicleGround({ height: (x, z) => 12 + 0.08 * x - 0.12 * z, blocked: () => false });
+  const surface = ground.surface(0, 0, 0),
+    s = vehicleState(0, 0, 0);
+  suspend(s, surface, 0);
+  assert.ok(Math.abs(Math.tan(s.pitch) - 0.12) < 1e-6);
+  assert.ok(Math.abs(Math.tan(s.roll) - 0.08) < 1e-6);
+  assert.ok(s.fr > s.fl && s.fl > s.rl);
+  s.y += 0.3;
+  for (let i = 0; i < 120; i++) suspend(s, surface, 1 / 60);
+  assert.ok(Math.abs(s.y - 12) < 0.001 && Math.abs(s.vy) < 0.001);
+});
+test('swept bumper stops before a wall and a steep cross slope rejects placement', () => {
+  const ground = new VehicleGround({ height: () => 0, blocked: (_, z) => z < -5 });
+  const s = vehicleState(0, 0, 0);
+  s.speed = 30;
+  step(s, { drive: 1 }, 1, ground);
+  assert.ok(s.impact && s.z > -3 && s.z < -2);
+  assert.equal(s.speed, 0);
+  ground.world.height = (x) => x;
+  assert.equal(ground.blocked(0, 0, 0), true);
+});
+test('an obstructed driver side never becomes an exit point', () => {
+  const w = new VehicleGround({ support: () => 0, steepAt: () => false, blocked: (x) => x < -1 });
+  const s = vehicleState(0, 0, 0);
+  assert.equal(w.safeExit(s, -1), null);
+  assert.ok(w.safeExit(s, 1).x > 1.9);
+  w.world.steepAt = () => true;
+  assert.equal(w.safeExit(s, 1), null);
+});

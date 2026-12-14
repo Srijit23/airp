@@ -76,6 +76,7 @@ export class InspectionPanel {
         if (this.dialog.open) return;
         if(!engine.waitForTerrain && !c.blocked){
           if(e.code==='KeyE')c.vehicle.toggle(c);
+          if(e.code==='KeyR')c.vehicle.recover(c);
           if(e.code==='KeyC' && c.mode==='drive')c.vehicle.view=(c.vehicle.view+1)%3;
         }
         if (e.key === '?') this.open('help');

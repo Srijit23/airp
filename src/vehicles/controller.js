@@ -1,6 +1,7 @@
+import { VehicleGround, suspend } from './ground.js';
 import { Vector3 } from 'three';
 import { CarModel } from './model.js';
-import { stations, clamp, plannedHalfSize } from '../data/world.js';
+import { stations, clamp } from '../data/world.js';
 import { FixedClock, lerp, turn } from '../gameplay/clock.js';
 import { boom } from '../player/boom.js';
 import { advanceVehicle, offset, vehicleState, wheelPose, HALF_WIDTH, NOSE, TAIL } from './physics.js';
@@ -10,6 +11,7 @@ export class VehicleController {
     this.engine = engine;
     this.world = engine.player.world;
     this.world.vehicle = this;
+    this.ground = new VehicleGround(this.world);
     const start = stations.find((s) => s.id === 'meridian');
     const yaw = -0.298;
     const p = offset({ ...start, yaw }, 2.1, 3.9);
@@ -18,8 +20,8 @@ export class VehicleController {
     this.target = new Vector3();
     this.eye = new Vector3();
     this.orbit = 0;
-    this.pitch = 0.19;
-    this.cameraDistance = 5.6;
+    this.pitch = 0.166;
+    this.cameraDistance = 5.25;
     this.view = 0;
     this.cameraYaw = yaw;
   }
@@ -29,7 +31,8 @@ export class VehicleController {
   }
   place() {
     const s = this.motion;
-    s.y = this.world.height(s.x, s.z);
+    suspend(s, this.ground.surface(s.x, s.z, s.yaw), 0);
+    this.ground.contact = null;
     this.previous = { ...s };
     this.cameraYaw = s.yaw;
     this.clock.remainder = 0;
@@ -52,17 +55,25 @@ export class VehicleController {
     const door = offset(this.motion, -1.85, 0);
     return Math.hypot(p.x - door.x, p.z - door.z) < 1.55 && Math.abs(p.y - this.motion.y) < 0.8;
   }
-  blocked(x, z) {
-    return (
-      Math.max(Math.abs(x), Math.abs(z)) > plannedHalfSize - 3 ||
-      this.world.blocked(x, z, this.world.height(x, z), true)
-    );
+  recover(c) {
+    if (c.mode !== 'drive' || this.transition) return;
+    const s = this.motion;
+    let q = this.ground.findRoad(s);
+    if (!q && this.safePose && !this.ground.blocked(this.safePose.x, this.safePose.z, this.safePose.yaw))
+      q = this.safePose;
+    if (!q) return;
+    this.motion = vehicleState(q.x, q.z, q.yaw);
+    this.orbit = 0;
+    this.place();
+    this.camera(c, 0);
+    c.keys.clear();
+    c.changed();
   }
   toggle(c) {
     if (c.mode === 'drive') {
       if (!this.stopped) return;
-      const q = offset(this.motion, -2, 0);
-      if (this.blocked(q.x, q.z)) return;
+      const q = this.ground.safeExit(this.motion, -1) || this.ground.safeExit(this.motion, 1);
+      if (!q) return;
       c.mode = 'player';
       c.player.root.visible = true;
       c.player.warp(q.x, q.z, c);
@@ -78,8 +89,10 @@ export class VehicleController {
     return this.stopped;
   }
   teleport(station, c) {
-    if (this.blocked(station.x, station.z)) return;
-    this.motion = vehicleState(station.x, station.z, station.yaw);
+    const q = this.ground.findRoad(station) || station;
+    if (this.ground.blocked(q.x, q.z, q.yaw)) return;
+    this.safePose = null;
+    this.motion = vehicleState(q.x, q.z, q.yaw);
     this.place();
     this.camera(c, 0);
   }
@@ -104,7 +117,7 @@ export class VehicleController {
       this.target.y + Math.sin(pitch) * distance,
       p.z + Math.cos(yaw) * d,
     );
-    boom(c.camera, this.target, this.eye, this.world, dt, 14);
+    boom(c.camera, this.target, this.eye, this.world, dt, 21);
     c.yaw = yaw;
     c.pitch = -pitch;
   }
@@ -114,9 +127,13 @@ export class VehicleController {
     const sample = (k) => lerp(a[k], b[k], alpha);
     const root = this.model.root;
     root.position.set(sample('x'), sample('y'), sample('z'));
-    root.rotation.y = sample('yaw');
+    root.rotation.set(sample('pitch'), sample('yaw'), sample('roll'), 'YXZ');
     for (const [i, w] of this.model.wheels.entries()) {
       const p = wheelPose(i, sample('steer'), sample('travel'), sample('turnDistance'));
+      const wheel = w.steering.position;
+      const ground = sample(['fl', 'fr', 'rl', 'rr'][i]);
+      const offsetY = wheel.x * Math.sin(root.rotation.z) - wheel.z * Math.sin(root.rotation.x);
+      wheel.y = w.restY + clamp(ground - root.position.y - offsetY, -0.14, 0.16);
       w.steering.rotation.y = p.heading;
       w.rolling.rotation.x = p.roll;
     }
@@ -131,8 +148,19 @@ export class VehicleController {
     const start = performance.now();
     const alpha = this.clock.tick(dt, (h) => {
       Object.assign(this.previous, this.motion);
-      advanceVehicle(this.motion, input, h, this);
-      this.motion.y = this.world.height(this.motion.x, this.motion.z);
+      const s = this.motion;
+      this.ground.contact = null;
+      advanceVehicle(s, input, h, this.ground);
+      const surface = this.ground.contact || this.ground.surface(s.x, s.z, s.yaw);
+      suspend(s, surface, h);
+      if (
+        !s.impact &&
+        Math.abs(s.roll) < 0.15 &&
+        Math.abs(s.pitch) < 0.18 &&
+        (!this.safePose || Math.hypot(s.x - this.safePose.x, s.z - this.safePose.z) > 12)
+      ) {
+        this.safePose = { x: s.x, z: s.z, yaw: s.yaw };
+      }
     });
     this.physicsMs = performance.now() - start;
     this.render(alpha);

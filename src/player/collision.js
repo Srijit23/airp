@@ -66,15 +66,13 @@ export class CharacterWorld {
       const key = cellKey(t.x, t.z);
       const species = treeSpecies.find((s) => s.id === t.species);
       if (!this.planted.has(key)) this.planted.set(key, []);
-      this.planted
-        .get(key)
-        .push({
-          ...t,
-          asset: t.species,
-          y: this.height(t.x, t.z) - 0.6,
-          height: species.dimensions.height * t.scale,
-          radius: species.collision.radius * t.scale,
-        });
+      this.planted.get(key).push({
+        ...t,
+        asset: t.species,
+        y: this.height(t.x, t.z) - 0.6,
+        height: species.dimensions.height * t.scale,
+        radius: species.collision.radius * t.scale,
+      });
     }
     /* Ornamental tree records are shared with the renderer. */
     // The authored ornamental trees are static, unlike the recycled render batches.
@@ -232,6 +230,7 @@ export class CharacterWorld {
           if (hits(tree, tree.radius ?? (tree.asset.includes('palm') ? 0.34 : 0.4))) return true;
         for (const tree of this.places.cells.get(id) || []) {
           if (tree.tier >= this.places.activeTiers) continue;
+          if (Math.abs(tree.x - x) > 1.1 || Math.abs(tree.z - z) > 1.1) continue;
           if (
             (tree.asset === 'pine' || tree.asset === 'broadleaf') &&
             this.forest.nearReady &&
