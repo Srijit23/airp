@@ -92,12 +92,13 @@ export class CharacterController {
       forward: +k.has('KeyW') - +k.has('KeyS'),
       right: +k.has('KeyD') - +k.has('KeyA'),
       run: k.has('ShiftLeft') || k.has('ShiftRight'),
-      jump: k.has('Space'),
+      jump: c.jumpQueued || k.has('Space'),
       yaw: c.yaw,
     };
     const start = performance.now();
     const alpha = this.clock.tick(dt, (h) => {
       Object.assign(this.previous, s);
+      c.jumpQueued = false;
       const result = advanceMotion(s, input, h, this.world);
       this.landing = result.landed ? 0.15 : Math.max(0, this.landing - h);
     });

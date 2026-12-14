@@ -6,6 +6,14 @@ export class PlayerAnimation {
   constructor(model, clips) {
     this.model = model;
     this.mixer = new AnimationMixer(model);
+    // Both feet on this rig are independent IK targets. Measure each rest
+    // length before the mixer starts driving them.
+    this.legs = ['l', 'r'].map((side) => {
+      const calf = model.getObjectByName('calf_' + side),
+        foot = model.getObjectByName('foot_' + side);
+      const rest = calf.worldToLocal(foot.getWorldPosition(new Vector3()));
+      return { calf, foot, rest, target: new Vector3() };
+    });
     this.actions = new Map(clips.map((c) => [c.name, this.mixer.clipAction(c)]));
     const sit = clips.find((c) => c.name === 'Sit_Stand');
     this.seatTime = sit.duration * 0.5;
@@ -54,8 +62,15 @@ export class PlayerAnimation {
     this.current.paused = true;
     this.mixer.update(dt);
   }
+  followAnkles() {
+    for (const { calf, foot, rest, target } of this.legs) {
+      calf.localToWorld(target.copy(rest));
+      foot.position.copy(foot.parent.worldToLocal(target));
+    }
+  }
   update(dt) {
     this.mixer.update(dt);
+    if (this.name === 'Takeoff' || this.name === 'Air' || this.name === 'Land') this.followAnkles();
   }
   dispose() {
     this.mixer.stopAllAction();

@@ -26,6 +26,7 @@ export class InspectionCamera {
     listen(document, 'pointerlockchange', () => {
       this.active = document.pointerLockElement === canvas;
       this.keys.clear();
+      this.jumpQueued = false;
       this.changed();
     });
     listen(canvas, 'pointerdown', (e) => {
@@ -69,12 +70,15 @@ export class InspectionCamera {
       ];
       if (controls.includes(e.code)) {
         e.preventDefault();
+        if (e.code === 'Space' && !e.repeat && this.mode === 'player' && !this.vehicle?.transition)
+          this.jumpQueued = true;
         this.keys.add(e.code);
       }
     });
     listen(window, 'keyup', (e) => this.keys.delete(e.code));
     listen(window, 'blur', () => {
       this.keys.clear();
+      this.jumpQueued = false;
       this.drag = false;
     });
     listen(
@@ -114,6 +118,7 @@ export class InspectionCamera {
   }
   teleport(station) {
     this.keys.clear();
+    this.jumpQueued = false;
     if (this.mode === 'player') {
       this.yaw = station.yaw;
       this.pitch = clamp(station.pitch, -0.35, 0.05);
@@ -154,17 +159,23 @@ export class InspectionCamera {
   }
   setMode(mode) {
     if (this.mode === mode) return;
+    if (this.mode === 'drive' && mode === 'player') return this.vehicle.toggle(this);
+    if (mode === 'player' && !this.vehicle?.transition) {
+      const pitch = this.pitch;
+      this.pitch = -0.105;
+      if (!this.player.warp(this.camera.position.x, this.camera.position.z, this)) {
+        this.pitch = pitch;
+        return;
+      }
+    }
     if (this.vehicle?.transition || (this.mode === 'drive' && !this.vehicle?.leaveForInspection(this)))
       return;
     this.mode = mode;
     if (this.player) {
       this.player.root.visible = mode === 'player';
-      if (mode === 'player') {
-        this.pitch = -0.105;
-        this.player.warp(this.camera.position.x, this.camera.position.z, this);
-      }
     }
     this.keys.clear();
+    this.jumpQueued = false;
     if (mode === 'ground') {
       const b = this.obstacle?.(this.camera.position.x, this.camera.position.z);
       if (b) {
@@ -237,6 +248,7 @@ export class InspectionCamera {
   suspend(value) {
     this.blocked = value;
     this.keys.clear();
+    this.jumpQueued = false;
     this.drag = false;
     if (value && this.active) document.exitPointerLock();
   }

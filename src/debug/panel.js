@@ -151,19 +151,28 @@ export class InspectionPanel {
         b.setAttribute('aria-pressed', b.dataset.quality === e.presetName),
       );
     document.body.classList.toggle('locked', c.active);
+    this.gameplay();
+  }
+  gameplay(){
+    const c=this.engine.controls,v=c.vehicle,drive=c.mode==='drive';
+    const available=c.mode==='player' && v.eligible;
+    const prompt=performance.now()<v.obstructedUntil?'Door obstructed':drive?'E   Exit car':'E   Enter car';
+    const action=$('vehicle-action');
+    action.hidden=!!v.transition || !(drive?v.stopped:available);
+    if(action.textContent!==prompt)action.textContent=prompt;
+    const dash=$('dashboard');
+    dash.hidden=!drive || !!v.transition;
+    if(drive){
+      const m=v.motion;
+      const label=Math.round(Math.abs(m.speed)*3.6)+' km/h   '+(m.brake?'HOLD':m.speed<-.1?'R':m.speed>.1?'D':'N');
+      if(dash.textContent!==label)dash.textContent=label;
+    }
   }
   update(fps, ms) {
     const e = this.engine,
       c = e.controls,
       p = e.camera.position;
-    const drive=c.mode==='drive',available=c.mode==='player' && c.vehicle.eligible;
-    $('vehicle-action').hidden=!(drive || available);
-    $('vehicle-action').textContent=drive?(c.vehicle.stopped?'E   Exit car':'Stop to exit'):'E   Enter car';
-    $('dashboard').hidden=!drive;
-    if(drive){
-      const m=c.vehicle.motion;
-      $('dashboard').textContent=Math.round(Math.abs(m.speed)*3.6)+' km/h   '+(m.brake?'HOLD':m.speed<-.1?'R':m.speed>.1?'D':'N');
-    }
+    this.gameplay();
     $('region-name').textContent=regionAt(p.x,p.z);
     const nearest = stations.reduce((a, s) =>
       Math.hypot(p.x - a.x, p.z - a.z) < Math.hypot(p.x - s.x, p.z - s.z)

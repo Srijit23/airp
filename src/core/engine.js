@@ -102,6 +102,7 @@ export class Engine {
     this.resize();
   }
   travel(station) {
+    if(this.vehicle.transition)return;
     this.controls.teleport(station);
     this.waitForTerrain = true;
     document.querySelector('#curtain').hidden = false;

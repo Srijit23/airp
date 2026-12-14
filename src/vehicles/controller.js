@@ -1,3 +1,4 @@
+import { DoorTransfer, entrySide } from './transfer.js';
 import { VehicleGround, suspend } from './ground.js';
 import { Vector3 } from 'three';
 import { CarModel } from './model.js';
@@ -50,10 +51,7 @@ export class VehicleController {
     return Math.abs(this.motion.speed) < 0.35;
   }
   get eligible() {
-    const p = this.engine.player.motion;
-    if (!p?.grounded || !this.stopped) return false;
-    const door = offset(this.motion, -1.85, 0);
-    return Math.hypot(p.x - door.x, p.z - door.z) < 1.55 && Math.abs(p.y - this.motion.y) < 0.8;
+    return !this.transition && this.stopped && !!entrySide(this.engine.player.motion, this.motion);
   }
   recover(c) {
     if (c.mode !== 'drive' || this.transition) return;
@@ -70,23 +68,30 @@ export class VehicleController {
     c.changed();
   }
   toggle(c) {
-    if (c.mode === 'drive') {
-      if (!this.stopped) return;
-      const q = this.ground.safeExit(this.motion, -1) || this.ground.safeExit(this.motion, 1);
-      if (!q) return;
-      c.mode = 'player';
-      c.player.root.visible = true;
-      c.player.warp(q.x, q.z, c);
-    } else if (c.mode === 'player' && this.eligible) {
-      c.mode = 'drive';
-      c.player.root.visible = false;
-      this.camera(c, 0);
+    if (!this.stopped || this.transition || c.blocked || this.engine.waitForTerrain) return;
+    const entering = c.mode === 'player';
+    if (!entering && c.mode !== 'drive') return;
+    const side = entering ? entrySide(c.player.motion, this.motion) : -1;
+    if (!side) return;
+    const landing =
+      this.ground.safeExit(this.motion, side) || (!entering && this.ground.safeExit(this.motion, 1));
+    if (!landing) {
+      this.obstructedUntil = performance.now() + 1600;
+      return;
     }
-    c.keys.clear();
+    if (!entering) this.engine.scene.attach(c.player.root);
+    this.transition = new DoorTransfer(this, c, entering, landing);
     c.changed();
   }
-  leaveForInspection() {
-    return this.stopped;
+  updateTransfer(dt, c) {
+    this.transition.update(this, c, dt);
+  }
+  leaveForInspection(c) {
+    if (!this.stopped) return false;
+    this.engine.scene.attach(c.player.root);
+    this.pose?.restore();
+    this.motion.speed = 0;
+    return true;
   }
   teleport(station, c) {
     const q = this.ground.findRoad(station) || station;
