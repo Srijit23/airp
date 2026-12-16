@@ -1,4 +1,4 @@
-import { plannedHalfSize } from '../data/world.js';
+import { plannedHalfSize, clamp } from '../data/world.js';
 import { nearby } from '../roads/network.js';
 import { WHEELBASE, TRACK, HALF_WIDTH, TAIL, NOSE, offset } from './physics.js';
 
@@ -112,8 +112,10 @@ export function suspend(s, ground, dt) {
       s.y = y + 0.13;
       s.vy = Math.min(roadSpeed, s.vy);
     }
-    s.pitch += (pitchTarget - s.pitch) * (1 - Math.exp(-13 * dt));
-    s.roll += (rollTarget - s.roll) * (1 - Math.exp(-11 * dt));
+    // Bound the sprung body's angular speed through sharp grade hinges (e.g.
+    // South Pass at z=1024). Keep the wheel contact plane unfiltered.
+    s.pitch += clamp((pitchTarget - s.pitch) * (1 - Math.exp(-13 * dt)), -0.48 * dt, 0.48 * dt);
+    s.roll += clamp((rollTarget - s.roll) * (1 - Math.exp(-11 * dt)), -0.55 * dt, 0.55 * dt);
   }
   s.fl = ground.fl;
   s.fr = ground.fr;

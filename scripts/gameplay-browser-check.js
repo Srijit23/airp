@@ -28,7 +28,8 @@ try {
   browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args });
   const page = await browser.newPage({ viewport: { width: 1152, height: 648 } });
   page.setDefaultTimeout(150000);
-  const errors = [];
+  const errors = [],
+    models = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => {
     if (m.type() === 'error') {
@@ -37,6 +38,7 @@ try {
     }
   });
   page.on('response', (r) => {
+    if (r.url().endsWith('.glb')) models.push(r.url());
     if (r.status() >= 400) errors.push(r.url());
   });
   const shot = (name) => page.screenshot({ path: out + '/' + name + '.jpg', quality: 91 });
@@ -46,6 +48,8 @@ try {
   await ready();
   assert.equal(await page.locator('#game-mode').innerText(), 'Driving');
   await shot('production');
+  assert.equal(models.filter((url) => url.endsWith('vehicles/concept.glb')).length, 1);
+  assert.ok(!models.some((url) => url.includes('/player/')));
   await page.locator('#dashboard').waitFor();
   await key.down('w');
   await page.waitForFunction(() => Number(document.querySelector('#velocity').textContent) > 8);
@@ -69,9 +73,16 @@ try {
       const e = window.airp,
         c = e.controls,
         v = e.vehicle;
-      let cpu = 0;
+      let cpu = 0,
+        hits = 0,
+        maxStep = 0,
+        waits = 0;
       for (let i = 1; i < n; i++) {
+        const { x, z } = v.motion;
+        if (c.mode === 'drive' && !v.ready()) waits++;
         c.update(1 / 60);
+        if (v.motion.impact) hits++;
+        maxStep = Math.max(maxStep, Math.hypot(v.motion.x - x, v.motion.z - z));
         cpu += v.physicsMs || 0;
       }
       e.frame(e.last + 1000 / 60);
@@ -79,6 +90,9 @@ try {
       const actor = v.motion;
       return {
         mode: c.mode,
+        hits,
+        waits,
+        maxStep,
         speed: actor.speed,
         height: actor.y - v.world.height(actor.x, actor.z),
         x: actor.x,
@@ -105,6 +119,9 @@ try {
       await shot(name);
     }
     assert.ok(Number.isFinite(result.height));
+    assert.equal(result.waits, 0);
+    assert.equal(result.hits, 0);
+    assert.ok(result.maxStep < 0.63);
     return result;
   }
   let r = await step(5);
@@ -119,6 +136,8 @@ try {
   r = await step(217, ['w'], 'city');
   assert.ok(r.speed > 14 && r.travel > 25 && r.wheels.every(([angle]) => angle < -40));
   assert.ok(Math.abs(r.height) < 0.12 && !r.impact && r.view === 0);
+  const coast = await step(45);
+  assert.ok(coast.speed < r.speed && coast.speed > r.speed - 2);
   r = await step(12, ['a', 'w']);
   assert.ok(r.wheels[0][1] > r.wheels[1][1] && r.wheels[1][1] > 0 && r.wheels[2][1] === 0);
   r = await step(19, ['d', 'w']);
@@ -177,17 +196,34 @@ try {
   }
   assert.notEqual(startTile, Math.floor(r.z / 256));
   console.log('Crossed South Pass tile', r.z, r.travel, r.speed, r.forest);
+  assert.ok(r.speed > 29);
+  const bend = await step(8, ['a']);
+  assert.ok(bend.turn > 0 && bend.turn < 0.06);
   await travel('Meridian Junction');
   r = await step(15);
   assert.ok(r.mode === 'drive' && r.speed === 0);
-  const wall = await page.evaluate(async () => {
-    const { buildings } = await import('/src/places/records.js');
-    const { x, z } = buildings.find(
-      (b) => Math.hypot(b.position.x + 150, b.position.z - 45) < 150,
-    ).position;
-    return airp.vehicle.ground.blocked(x, z, 0);
+  const contact = await page.evaluate(async () => {
+    const { buildings, localPoint } = await import('/src/places/records.js');
+    const { vehicleState, advanceVehicle } = await import('/src/vehicles/physics.js');
+    const g = airp.vehicle.ground;
+    for (const b of buildings.filter((b) => Math.hypot(b.position.x + 151, b.position.z - 45) < 150)) {
+      for (const side of [-1, 1]) {
+        const p = localPoint(b.position, b.yaw, 0, side * (b.depth / 2 + 7));
+        const yaw = b.yaw + (side === -1 ? Math.PI : 0);
+        if (g.blocked(p.x, p.z, yaw)) continue;
+        const s = vehicleState(p.x, p.z, yaw);
+        for (let i = 0; i < 150 && !s.impact; i++) advanceVehicle(s, { drive: 1 }, 1 / 60, g);
+        const gap =
+          Math.abs((s.x - b.position.x) * Math.sin(b.yaw) + (s.z - b.position.z) * Math.cos(b.yaw)) -
+          b.depth / 2;
+        if (s.impact && gap > 2.2 && gap < 2.7)
+          return { id: b.id, gap, travel: s.travel, speed: s.speed };
+      }
+    }
+    return null;
   });
-  assert.ok(wall);
+  console.log('Building contact', contact);
+  assert.ok(contact && contact.travel > 3 && contact.speed === 0);
   for (const [k, mode] of [
     ['g', 'fly'],
     ['g', 'ground'],
