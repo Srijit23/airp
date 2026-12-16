@@ -90,6 +90,12 @@ export class Engine {
     this.frames = 0;
     this.period = 0;
     this.last = 0;
+    // A hidden tab is a pause. Preserve the last two poses and fractional tick.
+    this.resetTime = () => {
+      this.last = 0;
+      this.controls.keys.clear();
+    };
+    document.addEventListener('visibilitychange', this.resetTime);
     this.resPeriod = 0;
     this.waitForTerrain = true;
     this.renderer.setAnimationLoop((time) => this.frame(time));
@@ -111,7 +117,8 @@ export class Engine {
     document.querySelector('#status').textContent = 'Loading survey point…';
   }
   frame(time) {
-    const elapsed = this.last ? (time - this.last) / 1000 : 1 / 60;
+    if (document.hidden) return;
+    const elapsed = this.last ? Math.max(0, (time - this.last) / 1000) : 0;
     this.last = time;
     try {
       if (!this.waitForTerrain) this.controls.update(Math.min(elapsed, this.controls.mode==='drive' ? .1 : .06));
@@ -189,6 +196,7 @@ export class Engine {
   }
   dispose() {
     this.renderer.setAnimationLoop(null);
+    document.removeEventListener('visibilitychange', this.resetTime);
     window.removeEventListener('resize', this.resize);
     this.canvas.removeEventListener('webglcontextlost', this.contextLost);
     this.ui?.dispose();

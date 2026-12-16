@@ -42,7 +42,7 @@ export class ContactShadows {
       car = this.car;
     car.visible = v.model.root.visible;
     if (car.visible) {
-      const s = v.motion,
+      const s = v.pose,
         b = v.model.root;
       car.position.copy(b.position);
       car.position.y = (s.fl + s.fr + s.rl + s.rr) / 4 + 0.023;

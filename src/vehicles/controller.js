@@ -7,6 +7,9 @@ import { FixedClock, lerp, turn } from '../gameplay/clock.js';
 import { boom } from './boom.js';
 import { advanceVehicle, offset, vehicleState, wheelPose } from './physics.js';
 
+const contacts = ['fl', 'fr', 'rl', 'rr'];
+// Physics yaw and wheel travel are continuous, including through full rotations.
+const channels = ['x', 'y', 'z', 'pitch', 'yaw', 'roll', 'steer', 'travel', 'turnDistance', ...contacts];
 export class VehicleController {
   constructor(engine) {
     this.engine = engine;
@@ -17,6 +20,9 @@ export class VehicleController {
     const p = offset({ ...start, yaw }, 2.1, 3.9);
     this.motion = vehicleState(p.x, p.z, yaw);
     this.clock = new FixedClock();
+    this.input = {};
+    this.pose = {};
+    this.step = this.step.bind(this);
     this.target = new Vector3();
     this.eye = new Vector3();
     this.orbit = 0;
@@ -35,7 +41,7 @@ export class VehicleController {
     this.ground.contact = null;
     this.previous = { ...s };
     this.cameraYaw = s.yaw;
-    this.clock.remainder = 0;
+    this.clock.reset();
     this.render(1);
   }
   get stopped() {
@@ -98,44 +104,45 @@ export class VehicleController {
   render(alpha) {
     const a = this.previous,
       b = this.motion;
-    const sample = (k) => lerp(a[k], b[k], alpha);
+    const pose = this.pose;
+    for (const k of channels) pose[k] = lerp(a[k], b[k], alpha);
     const root = this.model.root;
-    root.position.set(sample('x'), sample('y'), sample('z'));
-    root.rotation.set(sample('pitch'), sample('yaw'), sample('roll'), 'YXZ');
+    root.position.set(pose.x, pose.y, pose.z);
+    root.rotation.set(pose.pitch, pose.yaw, pose.roll, 'YXZ');
     for (const [i, w] of this.model.wheels.entries()) {
-      const p = wheelPose(i, sample('steer'), sample('travel'), sample('turnDistance'));
+      const p = wheelPose(i, pose.steer, pose.travel, pose.turnDistance);
       const wheel = w.steering.position;
-      const ground = sample(['fl', 'fr', 'rl', 'rr'][i]);
+      const ground = pose[contacts[i]];
       const offsetY = wheel.x * Math.sin(root.rotation.z) - wheel.z * Math.sin(root.rotation.x);
       wheel.y = w.restY + clamp(ground - root.position.y - offsetY, -0.14, 0.16);
       w.steering.rotation.y = p.heading;
       w.rolling.rotation.x = p.roll;
     }
   }
+  step(h) {
+    Object.assign(this.previous, this.motion);
+    const s = this.motion;
+    this.ground.contact = null;
+    advanceVehicle(s, this.input, h, this.ground);
+    const surface = this.ground.contact || this.ground.surface(s.x, s.z, s.yaw);
+    suspend(s, surface, h);
+    if (
+      !s.impact &&
+      Math.abs(s.roll) < 0.15 &&
+      Math.abs(s.pitch) < 0.18 &&
+      (!this.safePose || Math.hypot(s.x - this.safePose.x, s.z - this.safePose.z) > 12)
+    ) {
+      this.safePose = { x: s.x, z: s.z, yaw: s.yaw };
+    }
+  }
   update(dt, c) {
-    const keys = c.keys;
-    const input = {
-      drive: +keys.has('KeyW') - +keys.has('KeyS'),
-      steer: +keys.has('KeyA') - +keys.has('KeyD'),
-      brake: keys.has('Space'),
-    };
+    const { keys } = c;
+    this.input.drive = +keys.has('KeyW') - +keys.has('KeyS');
+    this.input.steer = +keys.has('KeyA') - +keys.has('KeyD');
+    this.input.brake = keys.has('Space');
     const start = performance.now();
-    const alpha = this.clock.tick(dt, (h) => {
-      Object.assign(this.previous, this.motion);
-      const s = this.motion;
-      this.ground.contact = null;
-      advanceVehicle(s, input, h, this.ground);
-      const surface = this.ground.contact || this.ground.surface(s.x, s.z, s.yaw);
-      suspend(s, surface, h);
-      if (
-        !s.impact &&
-        Math.abs(s.roll) < 0.15 &&
-        Math.abs(s.pitch) < 0.18 &&
-        (!this.safePose || Math.hypot(s.x - this.safePose.x, s.z - this.safePose.z) > 12)
-      ) {
-        this.safePose = { x: s.x, z: s.z, yaw: s.yaw };
-      }
-    });
+    const alpha = this.clock.tick(dt, this.step);
+
     this.physicsMs = performance.now() - start;
     this.render(alpha);
     this.camera(c, dt);

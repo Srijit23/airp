@@ -25,7 +25,7 @@ export class InspectionCamera {
       });
     listen(document, 'pointerlockchange', () => {
       this.active = document.pointerLockElement === canvas;
-      this.keys.clear();
+      if (!this.active) this.keys.clear();
       this.changed();
     });
     listen(canvas, 'pointerdown', (e) => {
