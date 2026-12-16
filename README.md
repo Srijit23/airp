@@ -1,12 +1,29 @@
 # AIRP · World Explorer
 
-**AIRP now has a 94.63 km² playable world.** Start on Basin Boulevard in Kestrel Basin, walk through Linden Ward, then follow South Pass Highway through Alder Vale to the coast. Press **G** for eye-level exploration or **M** to jump to a named destination.
+**AIRP now has a 94.63 km² playable world.** Start on Basin Boulevard in Kestrel Basin, drive through Linden Ward, then follow South Pass Highway through Alder Vale to the coast. Use **M** to jump to a named destination.
 
 ![Production views of Kestrel Basin, Silverpine Forest and Saltwood Strand](docs/phase3/world-survey.jpg)
 
+## Driving
+
+Start in the teal coupe on Basin Boulevard at Meridian Junction.
+
+| Action | Controls |
+| --- | --- |
+| Accelerate, brake or reverse | W, S |
+| Steer, handbrake | A / D, Space |
+| Orbit and zoom | Click and move the mouse, scroll to adjust distance, Esc to release |
+| Cycle chase views, recover to a clear lane | C, R |
+| Inspect in free flight or at eye level, resume driving | G, then G to toggle inspection views, V to return to the car |
+| Atlas, telemetry, help | M, F3, ? |
+
+Drive mode takes the car with you during atlas travel. Open with `?inspect=1` to start in free flight.
+
+[Vehicle credits](public/assets/vehicles/CREDITS.txt) · [Driving checks and measurements](docs/driving)
+
 ### Phase 4A tree showcase
 
-Press **M**, choose **Tree Model Showcase**, and press **G** to inspect the bark and branches at eye level. The clearing above Juniper Heights has three examples each of oak, pine, spruce, birch and umbrella-thorn acacia. Fly up and back to compare the crowns and their distance models.
+Press **M**, choose **Tree Model Showcase**, then use **G** for flight and **G** again for eye-level inspection. The clearing above Juniper Heights has three examples each of oak, pine, spruce, birch and umbrella-thorn acacia. Fly up and back to compare the crowns and their distance models.
 
 [In-game screenshots](docs/trees) · [Model credits, dimensions and triangle counts](ASSETS.md#phase-4a-showcase-trees)
 
@@ -22,7 +39,7 @@ Run `npm test` for asset and placement checks. With Chromium installed, `npm run
 | Streets | 121 connected road segments and 19.54 km of centerline. Regional routes add 9.56 km beyond the Phase 2 network. |
 | Landscape and water | Instanced broadleaf trees, conifers, palms, shrubs and ground plants. The southern coastline has wet sand, animated waves and an accessible boardwalk. Twenty-nine properties have pool basins with independently animated water. |
 
-The built-up areas follow the basin-to-coast corridor. Much of the northern and western terrain is forest or high ground. Buildings have exterior shells, foundations, street-facing access records and ground-camera collision proxies. Specialist city interiors, traffic and characters are future work.
+The built-up areas follow the basin-to-coast corridor. Much of the northern and western terrain is forest or high ground. Buildings have exterior shells, foundations, street-facing access records and ground-camera collision proxies. Specialist city interiors, traffic and NPCs are future work.
 
 ## Run locally
 

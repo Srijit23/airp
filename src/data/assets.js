@@ -57,3 +57,9 @@ for (const species of treeSpecies) {
 
 manifest['forest-cover']={id:'forest-cover',type:'texture',category:'forest',color:false,
   url:import.meta.env.BASE_URL+'assets/trees/forest-cover.webp'};
+
+manifest['car-concept'] = {
+  id: 'car-concept', type: 'gltf', category: 'vehicle', meshopt: true,
+  url: import.meta.env.BASE_URL + 'assets/vehicles/concept.glb', license: 'CC-BY-4.0',
+  source: 'https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept',
+};

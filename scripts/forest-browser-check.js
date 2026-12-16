@@ -49,7 +49,7 @@ try {
     if (r.status() >= 400) errors.push(r.status() + ' ' + r.url());
   });
   page.setDefaultTimeout(180000);
-  await page.goto('http://127.0.0.1:' + server.httpServer.address().port);
+  await page.goto('http://127.0.0.1:' + server.httpServer.address().port + '/?inspect=1');
   await page.waitForFunction(() => window.airp && !airp.waitForTerrain);
   await page.evaluate(() => {
     airp.quality('medium');

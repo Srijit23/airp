@@ -37,8 +37,7 @@ export function walkIndex(geometry, x0, z0, grade) {
   return (x, z, base) => {
     x -= x0;
     z -= z0;
-    const tri =
-      cells.get(Math.floor(z / size) * 33 + Math.floor(x / size)) || [];
+    const tri = cells.get(Math.floor(z / size) * 33 + Math.floor(x / size)) || [];
     let height = base;
     for (const i of tri) {
       const ax = vertices[i],
@@ -54,11 +53,39 @@ export function walkIndex(geometry, x0, z0, grade) {
       if (u >= -0.00001 && v >= -0.00001 && u + v <= 1.00001)
         height = Math.max(
           height,
-          vertices[i + 1] * u +
-            vertices[i + 4] * v +
-            vertices[i + 7] * (1 - u - v),
+          vertices[i + 1] * u + vertices[i + 4] * v + vertices[i + 7] * (1 - u - v),
         );
     }
     return height;
+  };
+}
+
+// Retain just the narrow vertical sections of metal columns from each resident
+// road mesh. Horizontal signal arms, drain covers and painted lines stay clear.
+export function postIndex(geometry, x0, z0) {
+  const v = geometry.attributes.position.array,
+    kinds = geometry.attributes.surface.array;
+  const cells = new Map();
+  for (let i = 0; i < v.length; i += 9) {
+    if (kinds[i / 3] !== 4) continue;
+    const bottom = Math.min(v[i + 1], v[i + 4], v[i + 7]),
+      top = Math.max(v[i + 1], v[i + 4], v[i + 7]);
+    if (top - bottom < 1.5) continue;
+    const x = x0 + v[i],
+      z = z0 + v[i + 2];
+    if (Math.abs(v[i + 3] - v[i]) > 0.45 || Math.abs(v[i + 5] - v[i + 2]) > 0.45) continue;
+    const key = Math.floor(x / 4) + ',' + Math.floor(z / 4);
+    if (!cells.has(key)) cells.set(key, []);
+    cells.get(key).push({ x, z, bottom, top });
+  }
+  return (x, z, y, r) => {
+    for (let a = Math.floor((x - r) / 4); a <= Math.floor((x + r) / 4); a++)
+      for (let b = Math.floor((z - r) / 4); b <= Math.floor((z + r) / 4); b++) {
+        const points = cells.get(a + ',' + b);
+        if (!points) continue;
+        for (const p of points)
+          if (y < p.top && y + 1.7 > p.bottom && (x - p.x) ** 2 + (z - p.z) ** 2 < r * r) return true;
+      }
+    return false;
   };
 }

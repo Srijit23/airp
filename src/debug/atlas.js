@@ -111,8 +111,13 @@ export class Atlas {
   drawFull() {
     this.draw(this.full, this.cx, this.cz, this.worldPerPixel(), true);
   }
+  get position() {
+    const c = this.controller;
+    if(c.mode==='drive')return c.vehicle.motion;
+    return c.camera.position;
+  }
   drawMini() {
-    const { x, z } = this.controller.camera.position,
+    const { x, z } = this.position,
       span = 610;
     this.draw(this.mini, x, z, span / this.mini.clientWidth, false);
     const label = document.querySelector('#map-scale');
@@ -166,10 +171,10 @@ export class Atlas {
         if (this.zoom > 4 || ['meridian','harbor','alder','forest','strand'].includes(s.id))
           ctx.fillText(s.name, x + 6, y - 5);
       }
-    const p = this.controller.camera.position;
+    const p = this.position;
     ctx.save();
     ctx.translate(px(p.x), py(p.z));
-    ctx.rotate(-this.controller.yaw);
+    ctx.rotate(this.controller.mode==='drive' ? -this.controller.vehicle.motion.yaw : -this.controller.yaw);
     ctx.fillStyle = '#cdef8530';
     ctx.beginPath();
     ctx.moveTo(0, 0);

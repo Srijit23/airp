@@ -73,8 +73,13 @@ export class InspectionPanel {
           this.dialog.open ? this.close() : this.open('atlas');
         }
         if (this.dialog.open) return;
+        if(!engine.waitForTerrain && !c.blocked){
+          if(e.code==='KeyR')c.vehicle.recover(c);
+          if(e.code==='KeyC' && c.mode==='drive')c.vehicle.view=(c.vehicle.view+1)%3;
+        }
         if (e.key === '?') this.open('help');
         if (e.code === 'KeyG') c.setMode(c.mode === 'fly' ? 'ground' : 'fly');
+        if (e.code === 'KeyV' && !engine.waitForTerrain) c.setMode('drive');
         if (e.code === 'F3') {
           e.preventDefault();
           $('debug').hidden = !$('debug').hidden;
@@ -111,7 +116,7 @@ export class InspectionPanel {
     for (const t of ['atlas', 'settings', 'help']) $(t).hidden = t !== tab;
     $('panel-title').textContent = {
       atlas: 'City atlas',
-      settings: 'Explorer settings',
+      settings: 'Airive settings',
       help: 'Camera controls',
     }[tab];
     if (!this.dialog.open) this.dialog.showModal();
@@ -124,8 +129,9 @@ export class InspectionPanel {
   refresh() {
     const e = this.engine,
       c = e.controls;
+    document.body.classList.toggle('gameplay',c.mode==='drive');
     $('mode-label').textContent =
-      c.mode === 'fly' ? 'FREE FLIGHT' : 'GROUND LEVEL';
+      c.mode === 'drive' ? 'DRIVING' : c.mode === 'fly' ? 'FREE FLIGHT' : 'GROUND LEVEL';
     $('speed-range').value = c.speed;
     $('speed-label').value = Math.round(c.speed) + ' m/s';
     $('debug-check').checked = !$('debug').hidden;
@@ -140,6 +146,23 @@ export class InspectionPanel {
         b.setAttribute('aria-pressed', b.dataset.quality === e.presetName),
       );
     document.body.classList.toggle('locked', c.active);
+    this.gameplay();
+  }
+  gameplay(){
+    const c=this.engine.controls,v=c.vehicle,drive=c.mode==='drive';
+    const dash=$('dashboard');
+    if(dash.hidden===drive)dash.hidden=!drive;
+    if(drive){
+      const m=v.motion;
+      const speed=Math.round(Math.abs(m.speed)*3.6);
+      const gear=m.speed<-.1?'R':m.speed>.1?'D':'N';
+      if($('velocity').textContent!==String(speed)){
+        $('velocity').textContent=speed;
+        dash.style.setProperty('--arc', Math.min(270,speed*2)+'deg');
+      }
+      if($('gear').textContent!==gear)$('gear').textContent=gear;
+      if($('handbrake').hidden===m.brake)$('handbrake').hidden=!m.brake;
+    }
   }
   update(fps, ms) {
     const e = this.engine,
@@ -194,6 +217,7 @@ export class InspectionPanel {
         r.memory.textures +
           ' GPU textures    DPR ' +
           e.renderer.getPixelRatio().toFixed(2),
+        ...(c.mode==='drive' ? [(e.vehicle.physicsMs||0).toFixed(2)+' ms driving physics'] : []),
         ...(e.forest.stats ? [
           e.forest.stats.instances.toLocaleString() + ' forest trees in ' + e.forest.stats.chunks + ' resident tiles',
           e.forest.stats.near + ' near meshes    ' + e.forest.stats.mid + ' mid meshes    ' +

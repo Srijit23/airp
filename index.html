@@ -6,12 +6,14 @@
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
-    <meta name="theme-color" content="#192320" />
-    <title>AIRP • World Explorer</title>
+    <meta name="theme-color" content="#101725" />
+    <title>Airive</title>
+    <meta name="description" content="Airive · Drive through the air" />
+    <link rel="stylesheet" href="./src/style.css" />
     <link rel="icon" type="image/svg+xml" href="./mark.svg" />
   </head>
   <body>
-    <main aria-label="World Explorer">
+    <main aria-label="Airive">
       <canvas
         id="world"
         tabindex="0"
@@ -25,7 +27,7 @@
               fill="currentColor"
               d="m1 32 17-29 8 14-4 7-4-7-9 15zm16 0 15-25 14 25h-8l-6-11-6 11z"
             /></svg
-          ><strong>AIRP</strong><i></i><span>World Explorer</span>
+          ><strong>Airive</strong><i></i><span>Drive through the air</span>
         </div>
         <div class="compass" aria-label="Compass heading">
           <div id="compass-scale"></div>
@@ -37,8 +39,8 @@
           ><button
             id="settings-btn"
             class="square"
-            aria-label="Explorer settings"
-            title="Explorer settings"
+            aria-label="Airive settings"
+            title="Airive settings"
           >
             <i data-icon="sliders"></i>
           </button>
@@ -89,11 +91,16 @@
           ><button data-key="KeyC" aria-label="Descend">−</button>
         </div>
       </div>
+      <div id="play-hud"><span id="game-mode">Driving</span><span id="game-keys">W/S Pedals · A/D Steer · Space Handbrake · C View · R Recover</span></div>
+      <div id="dashboard" hidden aria-label="Speedometer">
+        <strong id="velocity">0</strong><span>km/h</span>
+        <b id="gear">N</b><small id="handbrake" hidden>Handbrake</small>
+      </div>
       <output id="debug" hidden></output>
       <dialog id="panel">
         <div class="panel-head">
           <div>
-            <small>AIRP / WORLD EXPLORER</small>
+            <small>Airive / Drive through the air</small>
             <h2 id="panel-title"></h2>
           </div>
           <button id="close" class="square" aria-label="Close panel">
@@ -121,9 +128,9 @@
         </section>
         <section id="settings" hidden>
           <fieldset>
-            <legend>Inspection camera</legend>
+            <legend>Control mode</legend>
             <div class="segments" id="modes">
-              <button data-mode="fly">Free flight</button
+              <button data-mode="drive">Driving</button><button data-mode="fly">Free flight</button
               ><button data-mode="ground">Ground level</button>
             </div>
           </fieldset>
@@ -153,6 +160,10 @@
         </section>
         <section id="help" hidden>
           <dl>
+            <dt>Return to car</dt><dd>V</dd>
+            <dt>Accelerate / brake or reverse</dt><dd>W / S</dd>
+            <dt>Steer / handbrake</dt><dd>A D / Space</dd>
+            <dt>Chase view / recover car</dt><dd>C / R</dd>
             <dt>Move</dt>
             <dd>W A S D</dd>
             <dt>Look around</dt>
@@ -161,7 +172,7 @@
             <dd>Space / C or Ctrl</dd>
             <dt>Boost movement</dt>
             <dd>Shift</dd>
-            <dt>Adjust speed</dt>
+            <dt>Zoom / flight speed</dt>
             <dd>Mouse wheel</dd>
             <dt>Flight / ground camera</dt>
             <dd>G</dd>
@@ -171,14 +182,20 @@
             <dd>F3</dd>
             <dt>Release mouse / close</dt>
             <dd>Esc</dd>
+            <dt>Gameplay credits</dt>
+            <dd><a href="./assets/vehicles/CREDITS.txt" target="_blank" rel="noopener">Car Concept</a></dd>
             <dt>Showcase tree models</dt>
             <dd><a href="./assets/trees/CREDITS.txt" target="_blank" rel="noopener">Artist credits and license</a></dd>
           </dl>
         </section>
       </dialog>
       <div id="curtain" role="status">
-        <span class="beacon"></span
-        ><span id="status">Loading Kestrel Basin…</span>
+        <img src="./assets/airive.webp" alt="Airive · Drive through the air" fetchpriority="high" />
+        <div class="welcome">
+          <strong>Welcome to Airsland</strong>
+          Please wait a few seconds…
+        </div>
+        <span id="status">Loading</span>
       </div>
     </main>
     <script type="module" src="./src/main.js"></script>
