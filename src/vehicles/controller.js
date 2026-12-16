@@ -1,3 +1,4 @@
+import { CarAudio } from './audio.js';
 import { VehicleWorld } from './collision.js';
 import { VehicleGround, suspend } from './ground.js';
 import { Vector3 } from 'three';
@@ -50,6 +51,7 @@ export class VehicleController {
   }
   async load() {
     this.model = new CarModel(this.engine, await this.engine.assets.acquire('car-concept'));
+    this.audio = new CarAudio();
     this.place();
   }
   place() {
@@ -156,6 +158,7 @@ export class VehicleController {
     const s = this.motion;
     this.ground.contact = null;
     advanceVehicle(s, this.input, h, this.ground);
+    if (s.impact) this.audio?.impact(Math.abs(this.previous.speed));
     const surface = this.ground.contact || this.ground.surface(s.x, s.z, s.yaw, this.ground.scratch);
     suspend(s, surface, h);
     if (
@@ -202,6 +205,7 @@ export class VehicleController {
     this.camera(c, dt);
   }
   dispose() {
+    this.audio?.dispose();
     this.model?.dispose();
   }
 }

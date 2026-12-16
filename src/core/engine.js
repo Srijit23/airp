@@ -121,6 +121,8 @@ export class Engine {
     this.last = time;
     try {
       if (!this.waitForTerrain) this.controls.update(Math.min(elapsed, this.controls.mode==='drive' ? .1 : .06));
+      this.vehicle.audio.update(this.vehicle.motion,
+        !this.waitForTerrain && !this.controls.blocked && this.controls.mode === 'drive');
       this.streamer.update(this.camera.position, this.preset);
       this.roads.update(this.camera.position, this.streamer);
       this.forest.update(this.camera, this.streamer, this.presetName, this.canvas.height, elapsed);
