@@ -167,14 +167,14 @@ export class VehicleController {
       this.safePose = { x: s.x, z: s.z, yaw: s.yaw };
     }
   }
-  // One full catch-up at the limiter plus the bumper fits within 7 m.
+  // One full catch-up at the limiter plus the bumper fits within 10 m.
   // The resident window normally covers this by hundreds of metres. A slow
   // worker or network response must never turn asphalt into bare terrain.
   ready() {
     const { roads, streamer, forest } = this.engine;
     const { x, z } = this.motion;
-    for (let tz = tileAt(z - 7); tz <= tileAt(z + 7); tz++) {
-      for (let tx = tileAt(x - 7); tx <= tileAt(x + 7); tx++) {
+    for (let tz = tileAt(z - 10); tz <= tileAt(z + 10); tz++) {
+      for (let tx = tileAt(x - 10); tx <= tileAt(x + 10); tx++) {
         const id = tx + ',' + tz;
         if (streamer.tiles.get(id)?.n !== NEAR || (forest.wanted?.has(id) && !forest.tiles.has(id)))
           return false;

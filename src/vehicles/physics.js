@@ -6,7 +6,7 @@ export const RADIUS = 0.384;
 export const HALF_WIDTH = 1.13;
 export const NOSE = 2.33;
 export const TAIL = 2.03;
-export const MAX_SPEED = 37;
+export const MAX_SPEED = 250 / 3.6;
 const MASS = 1430,
   GRAVITY = 9.81;
 const drag = (v, d) => Math.sign(v) * Math.max(0, Math.abs(v) - d);
@@ -55,7 +55,7 @@ export function advanceVehicle(s, input, dt, world) {
   // after releasing a key, without snapping the front wheels straight.
   const lock = 0.56 / (1 + (speed / 8.5) ** 1.95);
   const target = (input.steer || 0) * lock;
-  const response = !target || target * s.steer < 0 ? 13 : 9;
+  const response = !target ? 13 : 1.18 * (target * s.steer < 0 ? 13 : 9);
   s.steer += (target - s.steer) * (1 - Math.exp(-response * dt));
 
   // An opposing pedal first acts as a service brake. A deliberate hold at
@@ -69,12 +69,14 @@ export function advanceVehicle(s, input, dt, world) {
   if (braking || drive * s.throttle < 0) s.throttle = 0;
   else s.throttle += (drive - s.throttle) * (1 - Math.exp(-(drive ? 9 : 22) * dt));
 
-  const force = (s.throttle * (s.throttle < 0 ? 5600 : 9500)) / (1 + (speed / 23) ** 2);
+  // Keep low-speed torque unchanged and enough forward thrust to overcome drag at 250 km/h.
+  const falloff = 1 + (speed / 23) ** 2;
+  const force = s.throttle * (s.throttle < 0 ? 5600 / falloff : Math.max(3400, 9500 / falloff));
   // Brake dive and body roll are visual responses, never the road gradient.
   const grade = -GRAVITY * Math.sin(s.grade);
   const resistance = 0.26 + (0.5 * 1.225 * 0.74 * v * v) / MASS;
   if (braking) {
-    s.speed = drag(v, (s.brake ? 12 : 10 * s.pressure) * dt);
+    s.speed = drag(v, (s.brake ? 12 : 11.2 * s.pressure) * dt);
   } else {
     s.speed = drag(v + dt * (force / MASS + grade), dt * resistance);
     if ((!drive && (speed < 0.08 || s.speed * v <= 0)) || (drive && s.speed * drive < 0)) s.speed = 0;
