@@ -9,7 +9,20 @@ import { advanceVehicle, offset, vehicleState, wheelPose } from './physics.js';
 
 const contacts = ['fl', 'fr', 'rl', 'rr'];
 // Physics yaw and wheel travel are continuous, including through full rotations.
-const channels = ['x', 'y', 'z', 'pitch', 'yaw', 'roll', 'steer', 'travel', 'turnDistance', ...contacts];
+const channels = [
+  'x',
+  'y',
+  'z',
+  'pitch',
+  'yaw',
+  'roll',
+  'steer',
+  'travel',
+  'frontLeft',
+  'frontRight',
+  'turnDistance',
+  ...contacts,
+];
 export class VehicleController {
   constructor(engine) {
     this.engine = engine;
@@ -22,6 +35,7 @@ export class VehicleController {
     this.clock = new FixedClock();
     this.input = {};
     this.pose = {};
+    this.tyre = {};
     this.step = this.step.bind(this);
     this.target = new Vector3();
     this.eye = new Vector3();
@@ -109,12 +123,23 @@ export class VehicleController {
     const root = this.model.root;
     root.position.set(pose.x, pose.y, pose.z);
     root.rotation.set(pose.pitch, pose.yaw, pose.roll, 'YXZ');
-    for (const [i, w] of this.model.wheels.entries()) {
-      const p = wheelPose(i, pose.steer, pose.travel, pose.turnDistance);
+    const cp = Math.cos(pose.pitch),
+      up = cp * Math.cos(pose.roll);
+    for (let i = 0; i < this.model.wheels.length; i++) {
+      const w = this.model.wheels[i];
+      const p = wheelPose(
+        i,
+        pose.steer,
+        pose.travel,
+        pose.turnDistance,
+        this.tyre,
+        i === 0 ? pose.frontLeft : i === 1 ? pose.frontRight : undefined,
+      );
       const wheel = w.steering.position;
       const ground = pose[contacts[i]];
-      const offsetY = wheel.x * Math.sin(root.rotation.z) - wheel.z * Math.sin(root.rotation.x);
-      wheel.y = w.restY + clamp(ground - root.position.y - offsetY, -0.14, 0.16);
+      // Solve local Y from the same YXZ basis used by the chassis.
+      const offsetY = wheel.x * cp * Math.sin(pose.roll) - wheel.z * Math.sin(pose.pitch);
+      wheel.y = w.restY + clamp((ground - pose.y - offsetY + w.restY * (1 - up)) / up, -0.16, 0.16);
       w.steering.rotation.y = p.heading;
       w.rolling.rotation.x = p.roll;
     }
@@ -124,7 +149,7 @@ export class VehicleController {
     const s = this.motion;
     this.ground.contact = null;
     advanceVehicle(s, this.input, h, this.ground);
-    const surface = this.ground.contact || this.ground.surface(s.x, s.z, s.yaw);
+    const surface = this.ground.contact || this.ground.surface(s.x, s.z, s.yaw, this.ground.scratch);
     suspend(s, surface, h);
     if (
       !s.impact &&

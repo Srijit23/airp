@@ -114,3 +114,37 @@ test('no creep on a grade, no feedback from brake dive, no handbrake spin at res
   assert.equal(a.speed, 0);
   assert.equal(a.yaw, yaw);
 });
+
+test('suspension stays centred on sustained climbs and descents at highway speed', () => {
+  for (const slope of [-0.12, 0.12]) {
+    const g = new VehicleGround({ height: (_, z) => -z * slope });
+    const s = vehicleState(0, 0, 0);
+    suspend(s, g.surface(0, 0, 0), 0);
+    s.speed = 30;
+    for (let i = 0; i < 120; i++) {
+      s.z -= s.speed / 60;
+      const road = g.surface(0, s.z, 0);
+      suspend(s, road, 1 / 60);
+      assert.ok(Math.abs(s.y - road.y) < 0.09);
+    }
+    assert.ok(Math.abs(s.y + s.z * slope) < 0.001 && Math.abs(s.vy - 30 * slope) < 0.001);
+  }
+});
+test('a rejected contact cannot leak into suspension or spin wheels through a wall', () => {
+  const g = new VehicleGround({ height: (_, z) => z * 0.02, blocked: (_, z) => z < -5 });
+  const s = vehicleState(0, 0, 0);
+  s.speed = MAX_SPEED;
+  step(s, { drive: 1 }, 0.2, g);
+  assert.ok(s.impact && s.acceleration === 0);
+  assert.deepEqual(g.contact, g.surface(s.x, s.z, s.yaw));
+  assert.equal(s.frontLeft, s.travel);
+  const traveled = s.frontLeft;
+  step(s, { drive: 1 }, 0.25, g);
+  assert.equal(s.frontLeft, traveled);
+});
+test('steered tyres travel separate arcs and do not spin when steering at rest', () => {
+  const s = step(vehicleState(0, 0, 0), { steer: 1 }, 1);
+  assert.equal(s.frontLeft, 0);
+  step(s, { steer: 1, drive: 1 }, 1);
+  assert.ok(s.frontRight > s.frontLeft && s.frontRight > s.travel);
+});

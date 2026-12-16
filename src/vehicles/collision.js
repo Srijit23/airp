@@ -19,6 +19,8 @@ export function probeHitsBox(x, z, y, height, radius, box) {
   return a * a + b * b + c * c < radius * radius;
 }
 
+const empty = [];
+const propKey = (x, z) => Math.floor(x / 16) + Math.floor(z / 16) * 1024;
 const cellKey = (x, z) => Math.floor(x / 128) + ',' + Math.floor(z / 128);
 
 export class VehicleWorld {
@@ -50,13 +52,9 @@ export class VehicleWorld {
         maxY: e[13] + (Math.abs(e[5]) + Math.abs(e[1]) + Math.abs(e[9])) * 0.5,
       };
       const radius = Math.hypot(box.hx, box.hz) + BODY_RADIUS;
-      for (let cx = Math.floor((box.x - radius) / 128); cx <= Math.floor((box.x + radius) / 128); cx++)
-        for (
-          let cz = Math.floor((box.z - radius) / 128);
-          cz <= Math.floor((box.z + radius) / 128);
-          cz++
-        ) {
-          const id = cx + ',' + cz;
+      for (let cx = Math.floor((box.x - radius) / 16); cx <= Math.floor((box.x + radius) / 16); cx++)
+        for (let cz = Math.floor((box.z - radius) / 16); cz <= Math.floor((box.z + radius) / 16); cz++) {
+          const id = cx + cz * 1024;
           if (!this.solids.has(id)) this.solids.set(id, []);
           this.solids.get(id).push(box);
         }
@@ -88,10 +86,11 @@ export class VehicleWorld {
   }
 
   recenter(x, z) {
+    if (Math.abs(x - this.cx) < 100 && Math.abs(z - this.cz) < 100) return;
     const cx = Math.floor(x / 128),
       cz = Math.floor(z / 128),
       key = cx + ',' + cz;
-    if (this.activeCell === key || (Math.abs(x - this.cx) < 100 && Math.abs(z - this.cz) < 100)) return;
+    if (this.activeCell === key) return;
     this.cx = (cx + 0.5) * 128;
     this.cz = (cz + 0.5) * 128;
     this.pools.length = 0;
@@ -150,7 +149,7 @@ export class VehicleWorld {
   }
 
   solidProp(x, z, baseY, height = BODY_HEIGHT, radius = BODY_RADIUS) {
-    for (const box of this.solids.get(cellKey(x, z)) || []) {
+    for (const box of this.solids.get(propKey(x, z)) || empty) {
       if (probeHitsBox(x, z, baseY, height, radius, box)) return true;
     }
     return false;
@@ -163,8 +162,7 @@ export class VehicleWorld {
         const tile = this.forest.tiles.get(tx + ',' + tz);
         if (!tile) continue;
         const records = tile.records;
-        const resolution = this.streamer.resolutionAt(tx * TILE + 1, tz * TILE + 1);
-        const h = resolution === 32 ? 4 : resolution === 16 ? 3 : 2;
+
         let bins = this.forestCells.get(tile);
         if (!bins) {
           bins = new Map();
@@ -187,7 +185,7 @@ export class VehicleWorld {
             i <= Math.min(31, Math.floor((lx + pad) / 8));
             i++
           )
-            for (const k of bins.get(i + 32 * j) || []) {
+            for (const k of bins.get(i + 32 * j) || empty) {
               const species = treeSpecies[records[k + 5]];
               if (!species) continue;
               const scale = records[k + 6];
@@ -196,7 +194,8 @@ export class VehicleWorld {
               if (Math.abs(dx) >= radius) continue;
               const dz = z - tz * TILE - records[k + 1];
               if (dx * dx + dz * dz >= radius * radius) continue;
-              const bottom = records[k + h];
+              const resolution = this.streamer.resolutionAt(tx * TILE + 1, tz * TILE + 1);
+              const bottom = records[k + (resolution === 32 ? 4 : resolution === 16 ? 3 : 2)];
               if (baseY < bottom + species.dimensions.height * scale && baseY + BODY_HEIGHT > bottom)
                 return true;
             }
@@ -214,14 +213,14 @@ export class VehicleWorld {
         baseY + BODY_HEIGHT > tree.y
       );
     };
-    const cx = Math.floor(x / 128),
-      cz = Math.floor(z / 128);
-    for (let dz = -1; dz <= 1; dz++)
-      for (let dx = -1; dx <= 1; dx++) {
-        const id = cx + dx + ',' + (cz + dz);
-        for (const tree of this.planted.get(id) || [])
+    // Include adjacent bins only within trunk reach of their edge.
+    const pad = 1.5;
+    for (let cz = Math.floor((z - pad) / 128); cz <= Math.floor((z + pad) / 128); cz++)
+      for (let cx = Math.floor((x - pad) / 128); cx <= Math.floor((x + pad) / 128); cx++) {
+        const id = cx + ',' + cz;
+        for (const tree of this.planted.get(id) || empty)
           if (hits(tree, tree.radius ?? (tree.asset.includes('palm') ? 0.34 : 0.4))) return true;
-        for (const tree of this.places.cells.get(id) || []) {
+        for (const tree of this.places.cells.get(id) || empty) {
           if (tree.tier >= this.places.activeTiers) continue;
           if (Math.abs(tree.x - x) > 1.1 || Math.abs(tree.z - z) > 1.1) continue;
           if (

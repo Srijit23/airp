@@ -4,6 +4,7 @@ import { WHEELBASE, TRACK, HALF_WIDTH, TAIL, NOSE, offset } from './physics.js';
 
 const halfTrack = TRACK / 2,
   halfBase = WHEELBASE / 2;
+const clearance = [0, NOSE - 0.15, -TAIL + 0.15];
 const probes = [
   [0, 0],
   [0, 0.65],
@@ -22,22 +23,28 @@ for (let i = 0; i <= 6; i++) {
 export class VehicleGround {
   constructor(world) {
     this.world = world;
+    this.scratch = {};
+    this.accepted = {};
   }
-  surface(x, z, yaw) {
+  surface(x, z, yaw, out = {}) {
     const c = Math.cos(yaw),
       s = Math.sin(yaw);
-    const contact = (a, b) => this.world.height(x + c * a - s * b, z - s * a - c * b);
-    const fl = contact(-halfTrack, halfBase),
-      fr = contact(halfTrack, halfBase);
-    const rl = contact(-halfTrack, -halfBase),
-      rr = contact(halfTrack, -halfBase);
-    const pitch = Math.atan2(fl + fr - rl - rr, 2 * WHEELBASE);
-    const roll = Math.atan2(fr + rr - fl - rl, 2 * TRACK);
-    return { fl, fr, rl, rr, pitch, roll, y: (fl + fr + rl + rr) / 4 };
+    const dx = c * halfTrack,
+      dz = -s * halfTrack,
+      fx = -s * halfBase,
+      fz = -c * halfBase;
+    const fl = (out.fl = this.world.height(x - dx + fx, z - dz + fz));
+    const fr = (out.fr = this.world.height(x + dx + fx, z + dz + fz));
+    const rl = (out.rl = this.world.height(x - dx - fx, z - dz - fz));
+    const rr = (out.rr = this.world.height(x + dx - fx, z + dz - fz));
+    out.pitch = Math.atan2(fl + fr - rl - rr, 2 * WHEELBASE);
+    out.roll = Math.atan2(fr + rr - fl - rl, 2 * TRACK);
+    out.y = (fl + fr + rl + rr) * 0.25;
+    return out;
   }
   blocked(x, z, yaw) {
     if (Math.max(Math.abs(x), Math.abs(z)) > plannedHalfSize - 3) return true;
-    const surface = this.surface(x, z, yaw);
+    const surface = this.surface(x, z, yaw, this.scratch);
     const { fl, fr, rl, rr, pitch, roll, y } = surface;
     if (Math.abs(pitch) > 0.46 || Math.abs(roll) > 0.41 || Math.abs(fl + rr - fr - rl) > 0.77)
       return true;
@@ -52,10 +59,12 @@ export class VehicleGround {
       if (this.world.blocked(px, pz, floor)) return true;
     }
     // A high centre or a ledge ahead of the tyres can strike the underside.
-    for (const b of [0, NOSE - 0.15, -TAIL + 0.15]) {
+    for (const b of clearance) {
       if (this.world.height(x - s * b, z - c * b) > y + b * rise + 0.36) return true;
     }
-    this.contact = surface;
+    // Never let a rejected substep replace the last accepted wheel heights.
+    this.scratch = this.accepted;
+    this.contact = this.accepted = surface;
     return false;
   }
   findRoad(p) {
@@ -89,16 +98,25 @@ export function suspend(s, ground, dt) {
     s.roll = roll;
     s.vy = 0;
   } else {
-    const compression = y - s.y + 0.03;
-    const force = Math.max(0, compression * 327 - s.vy * 26);
+    // Damp velocity relative to the road plane. A constant uphill speed
+    // should not compress the springs, nor launch the car on a descent.
+    const roadSpeed = s.speed * Math.tan(pitch) + s.sideSpeed * Math.tan(roll);
+    const compression = y - roadSpeed * dt - s.y + 0.03;
+    const force = compression * 327 - (s.vy - roadSpeed) * 30;
     s.vy += (force - 9.81) * dt;
     s.y += s.vy * dt;
     if (s.y < y - 0.09) {
       s.y = y - 0.09;
-      s.vy = Math.max(0, s.vy);
+      s.vy = Math.max(roadSpeed, s.vy);
+    } else if (s.y > y + 0.13) {
+      s.y = y + 0.13;
+      s.vy = Math.min(roadSpeed, s.vy);
     }
     s.pitch += (pitchTarget - s.pitch) * (1 - Math.exp(-13 * dt));
     s.roll += (rollTarget - s.roll) * (1 - Math.exp(-11 * dt));
   }
-  for (const key of ['fl', 'fr', 'rl', 'rr']) s[key] = ground[key];
+  s.fl = ground.fl;
+  s.fr = ground.fr;
+  s.rl = ground.rl;
+  s.rr = ground.rr;
 }

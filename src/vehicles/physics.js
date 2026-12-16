@@ -25,6 +25,8 @@ export function vehicleState(x, z, yaw) {
     sideSpeed: 0,
     yawRate: 0,
     travel: 0,
+    frontLeft: 0,
+    frontRight: 0,
     impact: false,
     brake: false,
     pitch: 0,
@@ -98,32 +100,54 @@ export function advanceVehicle(s, input, dt, world) {
   const n = Math.max(1, Math.ceil((Math.hypot(s.speed, s.sideSpeed) * dt) / 0.21));
   const h = dt / n;
   for (let i = 0; i < n; i++) {
-    const dyaw = s.yawRate * h;
+    let dyaw = s.yawRate * h;
     const mid = s.yaw + dyaw / 2,
       c = Math.cos(mid),
       sn = Math.sin(mid);
-    const x = s.x + (s.sideSpeed * c - s.speed * sn) * h;
-    const z = s.z - (s.speed * c + s.sideSpeed * sn) * h;
-    if (world.blocked(x, z, s.yaw + dyaw)) {
+    const dx = (s.sideSpeed * c - s.speed * sn) * h;
+    const dz = -(s.speed * c + s.sideSpeed * sn) * h;
+    let part = 1;
+    if (world.blocked(s.x + dx, s.z + dz, s.yaw + dyaw)) {
+      // Refine a hit instead of leaving up to 21 cm of empty space. Without
+      // this, held throttle repeatedly relaunches the car into the same wall.
       s.impact = true;
+      let high = 1;
+      part = 0;
+      const length = Math.hypot(dx, dz);
+      while ((high - part) * length > 0.0001) {
+        const mid = (part + high) * 0.5;
+        if (world.blocked(s.x + dx * mid, s.z + dz * mid, s.yaw + dyaw * mid)) high = mid;
+        else part = mid;
+      }
+    }
+    s.x += dx * part;
+    s.z += dz * part;
+    dyaw *= part;
+    s.yaw += dyaw;
+    // Accumulate only accepted travel. Each front tyre traces a longer arc
+    // than its rear partner, including when backing through a turn.
+    const distance = (s.speed * h * part) / Math.cos(s.grade);
+    const cross = dyaw * WHEELBASE;
+    const direction = Math.sign(distance);
+    s.frontLeft += direction * Math.hypot(distance - TRACK * 0.5 * dyaw, cross);
+    s.frontRight += direction * Math.hypot(distance + TRACK * 0.5 * dyaw, cross);
+    s.travel += distance;
+    s.turnDistance += dyaw;
+    if (s.impact) {
       s.throttle = s.acceleration = 0;
       s.speed = s.sideSpeed = s.yawRate = 0;
       break;
     }
-    s.x = x;
-    s.z = z;
-    s.yaw += dyaw;
-    s.travel += s.speed * h;
-    s.turnDistance += dyaw;
   }
 }
 
 // Inner front wheel turns more tightly. Radius and offset use the imported
 // wheel centres, including the difference in distance travelled on each side.
-export function wheelPose(index, steer, travel, turnDistance) {
+export function wheelPose(index, steer, travel, turnDistance, out = {}, frontTravel) {
   const side = index % 2 === 0 ? -TRACK / 2 : TRACK / 2;
   const tan = Math.tan(steer);
   const heading = index < 2 ? Math.atan2(WHEELBASE * tan, WHEELBASE + side * tan) : 0;
-  const roll = -(travel + side * turnDistance) / RADIUS;
-  return { heading, roll };
+  out.heading = heading;
+  out.roll = -(frontTravel ?? travel + side * turnDistance) / RADIUS;
+  return out;
 }
