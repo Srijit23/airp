@@ -231,6 +231,21 @@ try {
     assert.equal(samples.impactCount, 0);
     assert.equal(samples.waits, 0);
     assert.ok(samples.frames.at(-1).travel > (place === 'pass' ? 190 : process.env.VIDEO ? 40 : 200));
+    if (process.env.VIDEO) {
+      // Both clips stay in forward gear. Check cadence against the integrated
+      // speed, so a skipped or duplicated movement shows up even on a slow GPU.
+      assert.equal(samples.frames.length, 100);
+      assert.ok(samples.maxGapStep < 0.01 && samples.maxRise < 0.04);
+      for (let i = 1; i < samples.frames.length; i++) {
+        const a = samples.frames[i - 1],
+          b = samples.frames[i];
+        const metres = Math.hypot(b.x - a.x, b.z - a.z);
+        const expected = (a.speed + b.speed) / 2 / 20;
+        assert.ok(metres > 0 && Math.abs(metres - expected) < 0.01, place + ' discontinuity at ' + i);
+        assert.ok(b.wheel < a.wheel, place + ' wheel discontinuity at ' + i);
+      }
+      if (place === 'pass') assert.ok(samples.frames.some((frame) => frame.boundary));
+    }
     traces[place] = samples;
     console.log(place, samples.impactCount, samples.frames.at(-1), samples.maxGapStep, samples.maxRise);
     await writeFile(out + '/samples.json', JSON.stringify(traces, null, 2));

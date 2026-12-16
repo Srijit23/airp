@@ -2,11 +2,15 @@
 
 Start at Meridian Junction with the camera behind the original coupe. Hold **W** to accelerate. Press **S** to brake. Holding it for another quarter of a second at rest requests reverse. **A/D** steer, **Space** applies the handbrake, **C** changes view and **R** recovers. **G** enters inspection and **V** returns to the car.
 
-[Production spawn](production.jpg) · [South Pass Highway](highway.jpg) · [Measurements](timings.csv)
+[Driving footage](driving.mp4) · [Production spawn](production.jpg) · [South Pass Highway](highway.jpg) · [Measurements](timings.csv)
+
+The ten-second clip pairs five seconds of city acceleration, steering and braking with five seconds of highway driving across a chunk boundary. These are actual Three.js canvas frames sampled at 20 fps of simulation time. Playback shows motion continuity and does not measure real-time rendering throughput.
+
+Both 100-frame sequences passed the motion checks. Wheel rotation advanced with travel, and the maximum difference between speed-predicted and measured displacement was 4.2 mm per sampled interval in the city and 1.2 mm on the pass. The highway run holds W without steering, so the car approaches the centre line as the road bends. The streaming boundary is at frame 80 of that sequence.
 
 ## What caused interruptions
 
-- The old camera eased toward a moving position in world coordinates. That added a speed- and frame-dependent distance behind the car. At the same 30 m/s, its initial horizontal offset settled at about 6.22 m at 30 Hz and 6.58 m at 144 Hz. The new camera translates with the interpolated car, then damps heading, grade and zoom. An obstruction shortens the arm immediately, with a gradual return. The unobstructed default arm measures 5.25 m from the raised anchor.
+- The old camera eased toward a moving position in world coordinates. That added a speed- and frame-dependent distance behind the car. In the second half of a two-second acceleration run starting at 30 m/s, horizontal offset ranged from 6.22 to 6.27 m at 30 Hz and 6.58 to 6.65 m at 144 Hz. The new camera translates with the interpolated car, then damps heading, grade and zoom. An obstruction shortens the arm immediately, with a gradual return. The unobstructed default arm measures 5.25 m from the raised anchor.
 - The simulation already used a 60 Hz step. The shadow sampled current wheel contacts while the chassis displayed an earlier interpolated pose. Chassis, wheel travel, suspension contacts, shadow and camera now use the same displayed state. A stall can consume six ticks at most. Hidden tabs do not accumulate wall time.
 - A failed collision step discarded up to 21 cm of approach, allowing repeated relaunches on held throttle. Bisection now reaches the last safe contact. Only accepted movement turns the wheels. Finer prop bins reduce repeated checks along the car perimeter.
 - Brake dive used to affect gravity and a held brake could engage reverse one tick after stopping. The car now uses measured road grade, ramps pedal pressure and pauses before a direction change. Suspension damping accounts for the speed up or down the road. At the South Pass crest near z = 1024 m, the largest single-tick pitch change fell from 0.01041 to 0.008 radians.
