@@ -563,8 +563,39 @@ dd {
 #curtain img {
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  display: block;
+  object-fit: cover;
+  object-position: center 40%;
 }
+/* Mask the fixed loading percentage printed along the poster's lower edge. */
+#curtain::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 75%, #080e16 87%, #050a10);
+}
+#curtain .welcome {
+  position: absolute;
+  top: 33%;
+  left: 4vw;
+  padding: .35em 1em;
+  border-left: 3px solid #54f4ff;
+  background: linear-gradient(90deg, #08121cde, #08121c88 75%, transparent);
+  color: #ecf6fc;
+  font-size: clamp(13px, 1.1vw, 19px);
+  text-shadow: 0 1px 4px #000;
+  animation: welcome-in .65s ease-out;
+}
+.welcome strong {
+  display: block;
+  margin-bottom: .22em;
+  font-size: 1.45em;
+  font-weight: 600;
+}
+@keyframes welcome-in {
+  from { opacity: 0; transform: translateX(-12px); }
+}
+#curtain.failed .welcome { display: none; }
 #status {
   position: absolute;
   bottom: max(4vh, env(safe-area-inset-bottom));
@@ -575,27 +606,34 @@ dd {
   text-shadow: 0 1px 4px #000;
 }
 #curtain:not(.failed) #status {
-  width: min(44vw, 240px);
-  font: 600 clamp(9px, 1.2vh, 12px) Arial, sans-serif;
+  width: min(80vw, max(38vw, 330px));
+  font: 600 clamp(11px, 1.55vh, 18px) Arial, sans-serif;
   letter-spacing: .32em;
   text-transform: uppercase;
-  padding-bottom: 9px;
-  overflow: hidden;
-  background: linear-gradient(#fff5, #fff5) bottom / 100% 2px no-repeat;
+  --bar: clamp(6px, .95vh, 12px);
+  padding-bottom: calc(var(--bar) + 1.1vh);
 }
+#curtain:not(.failed) #status::before,
 #curtain:not(.failed) #status::after {
   content: '';
   position: absolute;
   bottom: 0;
   left: 0;
-  width: 50%;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, #fff8ed, transparent);
-  animation: glide 1.65s ease-in-out infinite;
+  height: var(--bar);
+  border-radius: 99px;
+}
+#curtain:not(.failed) #status::before {
+  width: 100%;
+  background: #ffffff30;
+}
+#curtain:not(.failed) #status::after {
+  width: 45%;
+  background: linear-gradient(90deg, #00c6dd, #92ffff, #00c6dd);
+  box-shadow: 0 0 12px #00eaff80;
+  animation: glide 1.4s ease-in-out infinite alternate;
 }
 @keyframes glide {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(200%); }
+  to { transform: translateX(122.22%); }
 }
 #curtain.failed #status {
   background: #101725ef;
@@ -608,6 +646,7 @@ dd {
 }
 @media (prefers-reduced-motion: reduce) {
   #curtain:not(.failed) #status::after { animation: none; width: 100%; }
+  #curtain .welcome { animation: none; }
   #curtain[hidden] { transition: none; }
 }
 [hidden] {
