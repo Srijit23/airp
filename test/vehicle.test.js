@@ -75,3 +75,42 @@ test('swept bumper stops before a wall and a steep cross slope rejects placement
   ground.world.height = (x) => x;
   assert.equal(ground.blocked(0, 0, 0), true);
 });
+
+test('torque builds progressively, coasting slows and braking holds zero before reverse', () => {
+  const s = vehicleState(0, 0, 0);
+  step(s, { drive: 1 }, 1 / 60);
+  assert.ok(s.speed > 0 && s.acceleration < 1);
+  step(s, { drive: 1 }, 5);
+  const peak = s.speed;
+  step(s, {}, 2);
+  assert.ok(s.speed < peak && s.speed > peak - 2);
+  let frames = 0;
+  while (s.speed > 0 && frames++ < 240) advanceVehicle(s, { drive: -1 }, 1 / 60, open);
+  assert.equal(s.speed, 0);
+  const z = s.z;
+  step(s, { drive: -1 }, 0.2);
+  assert.equal(s.z, z);
+  step(s, { drive: -1 }, 0.25);
+  assert.ok(s.speed < 0 && s.z > z);
+});
+test('no creep on a grade, no feedback from brake dive, no handbrake spin at rest', () => {
+  const a = vehicleState(0, 0, 0),
+    b = vehicleState(0, 0, 0);
+  a.grade = b.grade = 0.18;
+  a.pitch = -0.11;
+  step(a, {}, 2);
+  assert.equal(a.z, 0);
+  for (const s of [a, b]) step(s, { drive: 1 }, 5);
+  assert.equal(a.speed, b.speed);
+  for (const s of [a, b]) step(s, { steer: 1, drive: 1 }, 0.5);
+  step(a, { steer: 1, brake: true }, 0.25);
+  step(b, { steer: 1 }, 0.25);
+  assert.ok(
+    a.speed < b.speed && Math.abs(a.sideSpeed) > Math.abs(b.sideSpeed) && Math.abs(a.sideSpeed) < 2.3,
+  );
+  step(a, { steer: 1, brake: true }, 3);
+  const yaw = a.yaw;
+  step(a, { steer: 1, brake: true }, 1);
+  assert.equal(a.speed, 0);
+  assert.equal(a.yaw, yaw);
+});

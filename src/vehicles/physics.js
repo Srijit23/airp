@@ -17,6 +17,10 @@ export function vehicleState(x, z, yaw) {
     z,
     yaw,
     speed: 0,
+    grade: 0,
+    throttle: 0,
+    pressure: 0,
+    shiftDelay: 0,
     steer: 0,
     sideSpeed: 0,
     yawRate: 0,
@@ -44,28 +48,48 @@ export function advanceVehicle(s, input, dt, world) {
   const stopping = drive * v < 0;
   s.brake = !!input.brake;
   s.impact = false;
-  const lock = 0.57 / (1 + (speed / 8.7) ** 1.85);
-  s.steer += ((input.steer || 0) * lock - s.steer) * (1 - Math.exp(-10 * dt));
-  // Engine force falls off toward the limiter. Service brakes work in either
-  // direction and must bring the chassis to rest before engaging reverse.
-  const force = (drive * (drive < 0 ? 5600 : 9500)) / (1 + (speed / 23) ** 2);
-  const grade = -GRAVITY * Math.sin(s.pitch);
+
+  // Speed-sensitive steering rack. Faster return to centre limits overshoot
+  // after releasing a key, without snapping the front wheels straight.
+  const lock = 0.56 / (1 + (speed / 8.5) ** 1.95);
+  const target = (input.steer || 0) * lock;
+  const response = !target || target * s.steer < 0 ? 13 : 9;
+  s.steer += (target - s.steer) * (1 - Math.exp(-response * dt));
+
+  // An opposing pedal first acts as a service brake. A deliberate hold at
+  // rest engages the other gear. Lifting and pressing again is also explicit.
+  if (!drive || s.brake) s.shiftDelay = 0;
+  if (stopping) s.shiftDelay = 0.25;
+  const holding = !v && s.shiftDelay > 0;
+  if (holding) s.shiftDelay = Math.max(0, s.shiftDelay - dt);
+  const braking = s.brake || stopping || holding;
+  s.pressure = braking ? 1 - (1 - s.pressure) * Math.exp(-17 * dt) : 0;
+  if (braking || drive * s.throttle < 0) s.throttle = 0;
+  else s.throttle += (drive - s.throttle) * (1 - Math.exp(-(drive ? 9 : 22) * dt));
+
+  const force = (s.throttle * (s.throttle < 0 ? 5600 : 9500)) / (1 + (speed / 23) ** 2);
+  // Brake dive and body roll are visual responses, never the road gradient.
+  const grade = -GRAVITY * Math.sin(s.grade);
   const resistance = 0.26 + (0.5 * 1.225 * 0.74 * v * v) / MASS;
-  if (stopping || s.brake) {
-    s.speed = drag(v, (s.brake ? 12 : 10) * dt);
+  if (braking) {
+    s.speed = drag(v, (s.brake ? 12 : 10 * s.pressure) * dt);
   } else {
     s.speed = drag(v + dt * (force / MASS + grade), dt * resistance);
-    if (!drive && speed < 0.08 && Math.abs(grade) < 1.45) s.speed = 0;
+    if ((!drive && (speed < 0.08 || s.speed * v <= 0)) || (drive && s.speed * drive < 0)) s.speed = 0;
   }
   s.speed = Math.min(MAX_SPEED, Math.max(-9, s.speed));
   s.acceleration = (s.speed - v) / dt;
-  const grip = s.brake ? 0.53 : 0.94;
+
+  // The state follows the axle midpoint. Resolve the rear rolling constraint
+  // at low speed and bound yaw and lateral slip by available tyre grip.
+  const grip = s.brake ? 0.68 : stopping ? 0.78 : 0.94;
   const maxRate = (GRAVITY * grip) / Math.max(speed, 1);
   const desired = (Math.tan(s.steer) * s.speed) / WHEELBASE;
   const yawRate = Math.max(-maxRate, Math.min(maxRate, desired));
-  s.yawRate += (yawRate - s.yawRate) * (1 - Math.exp(-11 * dt));
-  const slip = s.speed * s.yawRate;
-  s.sideSpeed += (slip - s.sideSpeed * (s.brake ? 3.5 : 13)) * dt;
+  s.yawRate += (yawRate - s.yawRate) * (1 - Math.exp(-13 * dt));
+  const slip = s.speed * s.yawRate * (s.brake ? 0.31 : 0.055);
+  const lateral = slip - (WHEELBASE * s.yawRate) / 2;
+  s.sideSpeed += (lateral - s.sideSpeed) * (1 - Math.exp(-(s.brake ? 6 : 16) * dt));
   if (!s.speed) {
     s.yawRate = 0;
     s.sideSpeed = 0;
@@ -82,6 +106,7 @@ export function advanceVehicle(s, input, dt, world) {
     const z = s.z - (s.speed * c + s.sideSpeed * sn) * h;
     if (world.blocked(x, z, s.yaw + dyaw)) {
       s.impact = true;
+      s.throttle = s.acceleration = 0;
       s.speed = s.sideSpeed = s.yawRate = 0;
       break;
     }

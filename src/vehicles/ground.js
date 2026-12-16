@@ -80,6 +80,7 @@ export class VehicleGround {
 // hard bump stop at 9 cm and limited droop when cresting a ridge.
 export function suspend(s, ground, dt) {
   const { y, pitch, roll } = ground;
+  s.grade = pitch;
   const pitchTarget = pitch + Math.min(0.033, Math.max(-0.038, s.acceleration * 0.003));
   const rollTarget = roll - s.speed * s.yawRate * 0.005;
   if (!dt) {
