@@ -131,7 +131,7 @@ export class InspectionPanel {
       c = e.controls;
     document.body.classList.toggle('gameplay',c.mode==='drive');
     $('mode-label').textContent =
-      c.mode === 'fly' ? 'FREE FLIGHT' : 'GROUND LEVEL';
+      c.mode === 'drive' ? 'DRIVING' : c.mode === 'fly' ? 'FREE FLIGHT' : 'GROUND LEVEL';
     $('speed-range').value = c.speed;
     $('speed-label').value = Math.round(c.speed) + ' m/s';
     $('debug-check').checked = !$('debug').hidden;

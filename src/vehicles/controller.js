@@ -2,11 +2,13 @@ import { VehicleWorld } from './collision.js';
 import { VehicleGround, suspend } from './ground.js';
 import { Vector3 } from 'three';
 import { CarModel } from './model.js';
-import { stations, clamp } from '../data/world.js';
+import { stations, clamp, NEAR, tileAt } from '../data/world.js';
 import { FixedClock, lerp, turn } from '../gameplay/clock.js';
 import { boom } from './boom.js';
 import { advanceVehicle, offset, vehicleState, wheelPose } from './physics.js';
 
+const viewPitch = [0, 0.18, 0.035],
+  viewDistance = [1, 1.45, 0.77];
 const contacts = ['fl', 'fr', 'rl', 'rr'];
 // Physics yaw and wheel travel are continuous, including through full rotations.
 const channels = [
@@ -14,6 +16,7 @@ const channels = [
   'y',
   'z',
   'pitch',
+  'grade',
   'yaw',
   'roll',
   'steer',
@@ -38,8 +41,8 @@ export class VehicleController {
     this.tyre = {};
     this.step = this.step.bind(this);
     this.target = new Vector3();
-    this.eye = new Vector3();
-    this.orbit = 0;
+    this.boomOffset = new Vector3();
+    this.orbit = this.orbitTime = 0;
     this.pitch = 0.166;
     this.cameraDistance = 5.25;
     this.view = 0;
@@ -55,6 +58,7 @@ export class VehicleController {
     this.ground.contact = null;
     this.previous = { ...s };
     this.cameraYaw = s.yaw;
+    this.orbit = this.orbitTime = 0;
     this.clock.reset();
     this.render(1);
   }
@@ -96,24 +100,27 @@ export class VehicleController {
     this.orbitTime = 1.4;
   }
   camera(c, dt) {
-    const car = this.model.root,
-      p = car.position;
-    this.cameraYaw = turn(this.cameraYaw, car.rotation.y, dt ? 1 - Math.exp(-6 * dt) : 1);
+    const p = this.pose;
+    const instant = !dt;
+    const ease = instant ? 1 : 1 - Math.exp(-8 * dt);
     if (this.orbitTime > 0) this.orbitTime -= dt;
     else if (Math.abs(this.motion.speed) > 1) this.orbit = turn(this.orbit, 0, 1 - Math.exp(-3 * dt));
-    const yaw = this.cameraYaw + this.orbit;
-    const pitch = this.pitch + [0, 0.18, 0.035][this.view];
-    const distance = this.cameraDistance * [1, 1.45, 0.77][this.view];
-    const d = Math.cos(pitch) * distance;
+    this.cameraYaw = turn(this.cameraYaw, p.yaw + this.orbit, ease);
+    // Follow sustained grade, independent of spring compression and brake dive.
+    const pitch = this.pitch + viewPitch[this.view] - clamp(0.58 * p.grade, -0.16, 0.16);
+    const reach = this.cameraDistance * viewDistance[this.view];
+    this.cameraPitch = instant ? pitch : lerp(this.cameraPitch, pitch, ease);
+    this.reach = instant ? reach : lerp(this.reach, reach, ease);
+    const d = Math.cos(this.cameraPitch) * this.reach;
     this.target.set(p.x, p.y + 1.14, p.z);
-    this.eye.set(
-      p.x + Math.sin(yaw) * d,
-      this.target.y + Math.sin(pitch) * distance,
-      p.z + Math.cos(yaw) * d,
+    this.boomOffset.set(
+      Math.sin(this.cameraYaw) * d,
+      Math.sin(this.cameraPitch) * this.reach,
+      Math.cos(this.cameraYaw) * d,
     );
-    boom(c.camera, this.target, this.eye, this.world, dt, 21);
-    c.yaw = yaw;
-    c.pitch = -pitch;
+    this.extension = boom(c.camera, this.target, this.boomOffset, this.world, dt, this.extension);
+    c.yaw = this.cameraYaw;
+    c.pitch = -this.cameraPitch;
   }
   render(alpha) {
     const a = this.previous,
@@ -159,6 +166,28 @@ export class VehicleController {
     ) {
       this.safePose = { x: s.x, z: s.z, yaw: s.yaw };
     }
+  }
+  // One full catch-up at the limiter plus the bumper fits within 7 m.
+  // The resident window normally covers this by hundreds of metres. A slow
+  // worker or network response must never turn asphalt into bare terrain.
+  ready() {
+    const { roads, streamer, forest } = this.engine;
+    const { x, z } = this.motion;
+    for (let tz = tileAt(z - 7); tz <= tileAt(z + 7); tz++) {
+      for (let tx = tileAt(x - 7); tx <= tileAt(x + 7); tx++) {
+        const id = tx + ',' + tz;
+        if (streamer.tiles.get(id)?.n !== NEAR || (forest.wanted?.has(id) && !forest.tiles.has(id)))
+          return false;
+        const entry = roads.manifest[id];
+        if (
+          entry &&
+          ((entry.base && !roads.meshes.has(entry.base)) ||
+            (entry.detail && !roads.meshes.has(entry.detail)))
+        )
+          return false;
+      }
+    }
+    return true;
   }
   update(dt, c) {
     const { keys } = c;

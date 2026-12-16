@@ -180,12 +180,36 @@ export class PlaceLayer {
       };
     });
   }
-  update(p, quality, time, forest) {
+  // Prepare one deterministic cell per frame near a boundary. Keep it out of
+  // the live collision and render sets until the normal window moves.
+  prepareEdge(p,cx,cz) {
+    const dx = p.x - (cx+.5)*128, dz = p.z - (cz+.5)*128;
+    const sx = Math.abs(dx)>28 ? Math.sign(dx) : 0;
+    const sz = Math.abs(dz)>28 ? Math.sign(dz) : 0;
+    if (!sx && !sz) return;
+    const r = this.cellRadius;
+    for (let i=-r; i<=r; i++) {
+      if (sx && this.prepareCell(cx+sx*(r+1),cz+i)) return;
+      if (sz && this.prepareCell(cx+i,cz+sz*(r+1))) return;
+    }
+    if (sx && sz) this.prepareCell(cx+sx*(r+1),cz+sz*(r+1));
+  }
+  prepareCell(x,z) {
+    const id=x+','+z;
+    if (this.cells.has(id) || this.prepared.has(id)) return false;
+    this.prepared.set(id,wildPlants(x,z));
+    return true;
+  }
+  update(p, quality, time, forest, driving=false) {
     this.clock.value = time;
     const cx = Math.floor(p.x / 128),
       cz = Math.floor(p.z / 128),
       stamp = cx + ',' + cz + quality + Boolean(forest?.nearReady);
-    if (stamp === this.stamp) return;
+    if (stamp === this.stamp) {
+      if (driving) this.prepareEdge(p,cx,cz);
+      return;
+    }
+    this.prepared ??= new Map();
     this.stamp = stamp;
     const cfg = quality === 'high' ? {
       r: 4,
@@ -273,7 +297,7 @@ export class PlaceLayer {
     for (let dz = -cfg.r; dz <= cfg.r; dz++)
       for (let dx = -cfg.r; dx <= cfg.r; dx++) {
         const id = (cx + dx) + ',' + (cz + dz),
-          list = this.cells.get(id) || wildPlants(cx + dx, cz + dz);
+          list = this.cells.get(id) || this.prepared.get(id) || wildPlants(cx + dx, cz + dz);
         this.cells.delete(id);
         this.cells.set(id, list);
         for (const v of list) {
@@ -285,6 +309,8 @@ export class PlaceLayer {
           plant(v, d);
         }
       }
+    this.cellRadius=cfg.r;
+    this.prepared.clear();
     this.activeTiers=cfg.tiers;
     while (this.cells.size > 140) this.cells.delete(this.cells.keys().next().value);
     for (const [key, m] of this.batches)
@@ -331,6 +357,7 @@ export class PlaceLayer {
     this.signTexture.dispose();
     this.handles.forEach(h => h.release());
     this.cells.clear();
+    this.prepared?.clear();
     this.batches.clear();
   }
 }

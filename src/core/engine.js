@@ -125,7 +125,7 @@ export class Engine {
       this.streamer.update(this.camera.position, this.preset);
       this.roads.update(this.camera.position, this.streamer);
       this.forest.update(this.camera, this.streamer, this.presetName, this.canvas.height, elapsed);
-      this.places.update(this.camera.position,this.presetName,time/1000,this.forest);
+      this.places.update(this.camera.position,this.presetName,time/1000,this.forest,this.controls.mode==='drive' && !this.waitForTerrain);
       this.showcase.update(this.camera.position, this.streamer);
       this.water.update(this.camera.position,time/1000,this.preset);
       this.atmosphere.sky.visible=!this.water.underwater;
@@ -133,6 +133,7 @@ export class Engine {
       if (
         this.waitForTerrain &&
         this.streamer.covered && this.forest.arrivalReady &&
+        (this.controls.mode!=='drive' || this.vehicle.ready()) &&
         this.roads.nearReady && (!this.showcase.active || this.showcase.ready)
       ) {
         if(this.controls.mode==='drive'){

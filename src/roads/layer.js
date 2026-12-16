@@ -22,7 +22,8 @@ export function decodeCity(buffer) {
     signUV = new Uint8Array(n * 2);
   for (let i = 0, j = 8; i < n; i++, j += 15) {
     surface[i] = view.getUint8(j + 9);
-    signUV.set([view.getUint8(j + 13), view.getUint8(j + 14)], i * 2);
+    signUV[2*i] = view.getUint8(j + 13);
+    signUV[2*i+1] = view.getUint8(j + 14);
     for (let k = 0; k < 3; k++) {
       pos[3 * i + k] = view.getInt16(j + 2 * k, true) / 100;
       norm[3 * i + k] = view.getInt8(j + 6 + k);
@@ -174,20 +175,17 @@ export class RoadLayer {
       for(let tz=tileAt(z-radius);tz<=tileAt(z+radius);tz++){
         const chunk=this.manifest[tx+','+tz];
         if(!chunk)continue;
-        for(const path of [chunk.base,chunk.detail]){
-          if(this.meshes.get(path)?.userData.posts(x,z,y,radius))return true;
-        }
+        if(this.meshes.get(chunk.base)?.userData.posts(x,z,y,radius) ||
+           this.meshes.get(chunk.detail)?.userData.posts(x,z,y,radius))return true;
       }
     return false;
   }
   surfaceHeight(x, z, base) {
     const chunk = this.manifest[tileAt(x) + ',' + tileAt(z)];
     if (!chunk) return base;
-    for (const path of [chunk.base, chunk.detail]) {
-      const mesh = this.meshes.get(path);
-      if (mesh) base = mesh.userData.walk(x, z, base);
-    }
-    return base;
+    const road=this.meshes.get(chunk.base), detail=this.meshes.get(chunk.detail);
+    if (road) base=road.userData.walk(x,z,base);
+    return detail ? detail.userData.walk(x,z,base) : base;
   }
   get nearReady() {
     for (const [path, j] of this.wanted)

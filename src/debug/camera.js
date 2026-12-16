@@ -161,7 +161,7 @@ export class InspectionCamera {
   }
   update(dt) {
     if (this.mode === 'drive') {
-      if (!this.blocked) this.vehicle.update(dt, this);
+      if (!this.blocked && this.vehicle.ready()) this.vehicle.update(dt, this);
       return;
     }
     const p = this.camera.position,
