@@ -116,7 +116,7 @@ export class InspectionPanel {
     for (const t of ['atlas', 'settings', 'help']) $(t).hidden = t !== tab;
     $('panel-title').textContent = {
       atlas: 'City atlas',
-      settings: 'Explorer settings',
+      settings: 'Airive settings',
       help: 'Camera controls',
     }[tab];
     if (!this.dialog.open) this.dialog.showModal();

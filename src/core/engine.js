@@ -114,7 +114,6 @@ export class Engine {
     this.controls.teleport(station);
     this.waitForTerrain = true;
     document.querySelector('#curtain').hidden = false;
-    document.querySelector('#status').textContent = 'Loading survey point…';
   }
   frame(time) {
     if (document.hidden) return;
@@ -130,8 +129,9 @@ export class Engine {
       this.water.update(this.camera.position,time/1000,this.preset);
       this.atmosphere.sky.visible=!this.water.underwater;
       this.scene.background=this.water.underwater?this.water.wet:null;
+      const arriving = this.waitForTerrain;
       if (
-        this.waitForTerrain &&
+        arriving &&
         this.streamer.covered && this.forest.arrivalReady &&
         (this.controls.mode!=='drive' || this.vehicle.ready()) &&
         this.roads.nearReady && (!this.showcase.active || this.showcase.ready)
@@ -144,7 +144,6 @@ export class Engine {
           v.camera(this.controls,0);
         }
         this.waitForTerrain = false;
-        document.querySelector('#curtain').hidden = true;
         this.controls.update(0);
       }
       // Keep the previous view behind the loading screen until the destination has coverage.
@@ -173,6 +172,7 @@ export class Engine {
         this.atmosphere.sun.shadow.needsUpdate=true;this.lastActorShadow=time;
       }
       this.renderer.render(this.scene, this.camera);
+      if (arriving) document.querySelector('#curtain').hidden = true;
       this.frames++;
       this.period += elapsed;
       this.resPeriod += elapsed;

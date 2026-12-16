@@ -6,12 +6,14 @@
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
-    <meta name="theme-color" content="#192320" />
-    <title>AIRP • World Explorer</title>
+    <meta name="theme-color" content="#101725" />
+    <title>Airive</title>
+    <meta name="description" content="Airive · Drive through the air" />
+    <link rel="stylesheet" href="./src/style.css" />
     <link rel="icon" type="image/svg+xml" href="./mark.svg" />
   </head>
   <body>
-    <main aria-label="World Explorer">
+    <main aria-label="Airive">
       <canvas
         id="world"
         tabindex="0"
@@ -25,7 +27,7 @@
               fill="currentColor"
               d="m1 32 17-29 8 14-4 7-4-7-9 15zm16 0 15-25 14 25h-8l-6-11-6 11z"
             /></svg
-          ><strong>AIRP</strong><i></i><span>World Explorer</span>
+          ><strong>Airive</strong><i></i><span>Drive through the air</span>
         </div>
         <div class="compass" aria-label="Compass heading">
           <div id="compass-scale"></div>
@@ -37,8 +39,8 @@
           ><button
             id="settings-btn"
             class="square"
-            aria-label="Explorer settings"
-            title="Explorer settings"
+            aria-label="Airive settings"
+            title="Airive settings"
           >
             <i data-icon="sliders"></i>
           </button>
@@ -98,7 +100,7 @@
       <dialog id="panel">
         <div class="panel-head">
           <div>
-            <small>AIRP / WORLD EXPLORER</small>
+            <small>Airive / Drive through the air</small>
             <h2 id="panel-title"></h2>
           </div>
           <button id="close" class="square" aria-label="Close panel">
@@ -188,8 +190,8 @@
         </section>
       </dialog>
       <div id="curtain" role="status">
-        <span class="beacon"></span
-        ><span id="status">Loading Kestrel Basin…</span>
+        <img src="./assets/airive.webp" alt="Airive · Drive through the air" fetchpriority="high" />
+        <span id="status">Loading</span>
       </div>
     </main>
     <script type="module" src="./src/main.js"></script>

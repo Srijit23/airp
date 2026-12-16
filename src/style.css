@@ -557,15 +557,59 @@ dd {
 #curtain {
   position: fixed;
   inset: 0;
-  background: #1c2825;
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  justify-content: center;
-  font-size: 14px;
   z-index: 5;
+  background: linear-gradient(#101725, #252932 55%, #0e1016);
 }
-#curtain[hidden],
+#curtain img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+#status {
+  position: absolute;
+  bottom: max(4vh, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  color: #fff8ef;
+  text-shadow: 0 1px 4px #000;
+}
+#curtain:not(.failed) #status {
+  width: min(44vw, 240px);
+  font: 600 clamp(9px, 1.2vh, 12px) Arial, sans-serif;
+  letter-spacing: .32em;
+  text-transform: uppercase;
+  padding-bottom: 9px;
+  overflow: hidden;
+  background: linear-gradient(#fff5, #fff5) bottom / 100% 2px no-repeat;
+}
+#curtain:not(.failed) #status::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 50%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #fff8ed, transparent);
+  animation: glide 1.65s ease-in-out infinite;
+}
+@keyframes glide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(200%); }
+}
+#curtain.failed #status {
+  background: #101725ef;
+  padding: 1em;
+}
+#curtain[hidden] {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .35s ease, display .35s allow-discrete;
+}
+@media (prefers-reduced-motion: reduce) {
+  #curtain:not(.failed) #status::after { animation: none; width: 100%; }
+  #curtain[hidden] { transition: none; }
+}
 [hidden] {
   display: none !important;
 }
