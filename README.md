@@ -19,7 +19,7 @@ Start in the teal coupe on Basin Boulevard at Meridian Junction.
 
 Drive mode takes the car with you during atlas travel. Open with `?inspect=1` to start in free flight.
 
-[Vehicle credits](public/assets/vehicles/CREDITS.txt)
+[Vehicle credits](public/assets/vehicles/CREDITS.txt) · [Driving checks and measurements](docs/driving)
 
 ### Phase 4A tree showcase
 
