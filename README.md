@@ -1,30 +1,25 @@
 # AIRP · World Explorer
 
-**AIRP now has a 94.63 km² playable world.** Start on Basin Boulevard in Kestrel Basin, walk through Linden Ward, then follow South Pass Highway through Alder Vale to the coast. Use **M** to jump to a named destination.
+**AIRP now has a 94.63 km² playable world.** Start on Basin Boulevard in Kestrel Basin, drive through Linden Ward, then follow South Pass Highway through Alder Vale to the coast. Use **M** to jump to a named destination.
 
 ![Production views of Kestrel Basin, Silverpine Forest and Saltwood Strand](docs/phase3/world-survey.jpg)
 
-## Phase 5 playtest
+## Driving
 
-Start on foot at Meridian Junction. Walk forward for about two seconds until the **E** prompt appears. Either side of the parked teal coupe works. Stop the car to exit. If a door is blocked, AIRP tries the other side.
+Start in the teal coupe on Basin Boulevard at Meridian Junction.
 
 | Action | Controls |
 | --- | --- |
-| Walk, run, jump | WASD, hold Shift, tap Space |
-| Orbit and zoom | Click and move the mouse, scroll to adjust distance, Esc to release |
-| Enter or exit | E while beside the car or stopped inside |
 | Accelerate, brake or reverse | W, S |
-| Steer and handbrake | A / D, Space |
+| Steer, handbrake | A / D, Space |
+| Orbit and zoom | Click and move the mouse, scroll to adjust distance, Esc to release |
 | Cycle chase views, recover to a clear lane | C, R |
-| Start inspection, toggle ground and flight | G while stopped, then G |
-| Return on foot at the inspection point | P on dry land |
+| Inspect in free flight or at eye level, resume driving | G, then G to toggle inspection views, V to return to the car |
 | Atlas, telemetry, help | M, F3, ? |
 
-Atlas travel on foot moves Maya. Driving to a destination through the atlas takes the car with you. For the original inspection startup use `?inspect=1`. Vehicle travel and recovery use nearby safe lanes where available. The vehicle stays parked if you leave it behind on foot.
+Drive mode takes the car with you during atlas travel. Open with `?inspect=1` to start in free flight.
 
-Run `npm run test:gameplay` with Playwright Chromium installed or set `CHROME_PATH`. The test checks the production entry and then exercises the simulation with phase-specific checks in development. `node scripts/gameplay-perf.js` measures a fixed city view. Set `AIRP_BENCH_ROOT` to a baseline checkout with dependencies installed for comparison.
-
-[Gameplay recording and screenshots](docs/phase5/README.md) · [Character and animation credits](public/assets/player/CREDITS.txt) · [Vehicle credits](public/assets/vehicles/CREDITS.txt)
+[Vehicle credits](public/assets/vehicles/CREDITS.txt)
 
 ### Phase 4A tree showcase
 

@@ -1,10 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Box3, Vector3 } from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { PlayerAnimation } from '../src/player/animation.js';
 import { VehicleGround } from '../src/vehicles/ground.js';
 import { nearby } from '../src/roads/network.js';
 
@@ -30,51 +26,6 @@ test('imported coupe keeps four independent wheels, calipers and both door hiera
       assert.ok(wheel.children.length && json.nodes.some((n) => n.name === name + 'BrakePad'));
     }
   }
-});
-
-test('actual Maya skeleton retains full-body jump clips, foot targets and the seated performance', async () => {
-  const { data, json, length } = resource('player/maya.glb');
-  // Node can decode the actual rig without a DOM. Leave texture decoding
-  // to the production Chromium test and retain all source geometry and tracks.
-  json.images = [];
-  json.textures = [];
-  json.materials = json.materials.map(() => ({}));
-  const chunk = Buffer.from(JSON.stringify(json));
-  const padded = (chunk.length + 3) & ~3;
-  const copy = Buffer.concat([
-    data.subarray(0, 20),
-    chunk,
-    Buffer.alloc(padded - chunk.length, 32),
-    data.subarray(20 + length),
-  ]);
-  copy.writeUInt32LE(padded, 12);
-  copy.writeUInt32LE(copy.length, 8);
-  const { scene, animations } = await new GLTFLoader()
-    .setMeshoptDecoder(MeshoptDecoder)
-    .parseAsync(copy.buffer.slice(copy.byteOffset, copy.byteOffset + copy.length), '');
-  const player = new PlayerAnimation(scene, animations);
-  const bounds = () => {
-    scene.updateMatrixWorld(true);
-    scene.traverse((n) => n.skeleton?.update());
-    return new Box3().setFromObject(scene, true);
-  };
-  assert.ok(Math.abs(bounds().getSize(new Vector3()).y - 1.7) < 0.005);
-  for (const clip of ['Takeoff', 'Air', 'Land']) {
-    player.play(clip, 0.05);
-    player.update(0.1);
-    assert.ok(player.current.getClip().tracks.length > 100);
-    assert.ok(bounds().min.y > -0.07);
-    for (const { calf, foot, rest } of player.legs)
-      assert.ok(
-        calf.localToWorld(rest.clone()).distanceTo(foot.getWorldPosition(new Vector3())) < 0.001,
-      );
-  }
-  player.seat(1, 0.2);
-  assert.ok(bounds().max.y < 1.5);
-  player.play('Walk_Relaxed');
-  player.update(0.25);
-  assert.equal(player.name, 'Walk_Relaxed');
-  player.dispose();
 });
 
 test('recovery targets the open lane on South Pass and rejects occupied placements', () => {

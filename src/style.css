@@ -725,7 +725,7 @@ body.locked .controls > span:nth-child(2) {
   accent-color: #cde88e;
 }
 
-#play-hud,#vehicle-action,#dashboard {position:absolute;z-index:4;color:#fff;text-shadow:0 1px 4px #101513;font-family:inherit}
+#play-hud,#dashboard {position:absolute;z-index:4;color:#fff;text-shadow:0 1px 4px #101513;font-family:inherit}
 #play-hud {display:none;left:22px;bottom:18px;align-items:center;gap:12px;font-size:12px;background:#111915bc;padding:8px 12px;border-radius:4px;pointer-events:none}
 #game-mode {font-weight:700}
 .gameplay #play-hud {display:flex}
@@ -735,7 +735,6 @@ body.locked .controls > span:nth-child(2) {
 .gameplay #mini-btn {width:128px;height:128px;border-radius:50%;overflow:hidden;border:3px solid #242b28cc}
 .gameplay #mini-map {position:absolute;width:225px;height:128px;max-width:none;left:50%;top:0;transform:translateX(-50%)}
 .gameplay .map-expand,.gameplay .map-scale {display:none}
-#vehicle-action {left:50%;bottom:12%;transform:translateX(-50%);background:#151d19e8;padding:9px 16px;border:1px solid #ffffff60;border-radius:5px}
 #dashboard {
   --arc: 0deg;
   right: 24px;
@@ -774,5 +773,4 @@ body.locked .controls > span:nth-child(2) {
   #game-keys {display:none}
   .gameplay .mini {bottom:58px;left:12px}
   #dashboard{right:12px}
-  #vehicle-action{bottom:42%;white-space:nowrap}
 }

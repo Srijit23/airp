@@ -114,7 +114,6 @@ export class Atlas {
   get position() {
     const c = this.controller;
     if(c.mode==='drive')return c.vehicle.motion;
-    if(c.mode==='player')return c.player.motion;
     return c.camera.position;
   }
   drawMini() {

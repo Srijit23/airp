@@ -1,6 +1,5 @@
 import { ContactShadows } from '../gameplay/contact.js';
 import {VehicleController} from '../vehicles/controller.js';
-import {CharacterController} from '../player/controller.js';
 import { ForestLayer } from '../forest/layer.js';
 import { TreeShowcase } from '../trees/showcase.js';
 import {PlaceLayer} from '../places/layer.js';
@@ -76,15 +75,17 @@ export class Engine {
     this.controls.postAt=(x,z,y,r)=>this.roads.postAt(x,z,y,r);
     this.controls.streetSurface = (x, z, base) =>
       Math.max(this.roads.surfaceHeight(x,z,base),promenadeHeight(x,z)??-Infinity);
-    this.player=new CharacterController(this);
     this.vehicle=new VehicleController(this);
-    await Promise.all([this.player.load(),this.vehicle.load()]);
+    await this.vehicle.load();
     this.contacts=new ContactShadows(this.scene);
     this.controls.vehicle=this.vehicle;
-    this.controls.player=this.player;this.player.root.visible=false;
     this.quality('medium');
-    this.controls.teleport(stations.find((s) => s.id === 'meridian'));
-    if(!new URLSearchParams(location.search).has('inspect'))this.controls.setMode('player');
+    if(new URLSearchParams(location.search).has('inspect')){
+      this.controls.teleport(stations.find(s=>s.id==='meridian'));
+    }else{
+      this.controls.mode='drive';
+      this.vehicle.camera(this.controls,0);
+    }
     this.ui = new InspectionPanel(this);
     this.frames = 0;
     this.period = 0;
@@ -104,7 +105,6 @@ export class Engine {
     this.resize();
   }
   travel(station) {
-    if(this.vehicle.transition)return;
     this.controls.teleport(station);
     this.waitForTerrain = true;
     document.querySelector('#curtain').hidden = false;
@@ -114,7 +114,7 @@ export class Engine {
     const elapsed = this.last ? (time - this.last) / 1000 : 1 / 60;
     this.last = time;
     try {
-      if (!this.waitForTerrain) this.controls.update(Math.min(elapsed, this.controls.mode==='player' || this.controls.mode==='drive' ? .1 : .06));
+      if (!this.waitForTerrain) this.controls.update(Math.min(elapsed, this.controls.mode==='drive' ? .1 : .06));
       this.streamer.update(this.camera.position, this.preset);
       this.roads.update(this.camera.position, this.streamer);
       this.forest.update(this.camera, this.streamer, this.presetName, this.canvas.height, elapsed);
@@ -128,18 +128,12 @@ export class Engine {
         this.streamer.covered && this.forest.arrivalReady &&
         this.roads.nearReady && (!this.showcase.active || this.showcase.ready)
       ) {
-        if(this.controls.mode==='drive' || this.camera.position.distanceToSquared(this.vehicle.model.root.position)<120**2){
-          this.vehicle.place();
-          if(this.controls.mode==='drive'){
-            const v=this.vehicle,s=v.motion;
-            if(v.ground.blocked(s.x,s.z,s.yaw))v.recover(this.controls);
-            v.camera(this.controls,0);
-          }
-        }
-        // Finalize spawn against the resident pavement and freshly loaded trunks.
-        if(this.controls.mode==='player'){
-          const {x,z}=this.player.motion;
-          this.player.warp(x,z,this.controls);
+        if(this.controls.mode==='drive'){
+          // Only snap on arrival, after resident pavement and collision records are ready.
+          const v=this.vehicle,s=v.motion;
+          v.place();
+          if(v.ground.blocked(s.x,s.z,s.yaw))v.recover(this.controls);
+          v.camera(this.controls,0);
         }
         this.waitForTerrain = false;
         document.querySelector('#curtain').hidden = true;
@@ -160,17 +154,14 @@ export class Engine {
         this.camera.position,
         this.streamer.loads + this.streamer.unloads + this.roads.revision+this.places.revision + this.showcase.revision + this.forest.revision,
       );
-      const playing=this.controls.mode==='player'||this.controls.mode==='drive';
+      const driving=this.controls.mode==='drive';
       const car=this.vehicle.model.root;
-      const nearby=playing && this.camera.position.distanceToSquared(car.position)<320**2;
-      if(nearby && !car.visible && this.controls.mode==='player')this.vehicle.place();
-      if (nearby) this.vehicle.model.preparePaint(this.renderer);
-      if(car.visible!==nearby)this.atmosphere.sun.shadow.needsUpdate=true;
-      car.visible=nearby;
+      if (driving) this.vehicle.model.preparePaint(this.renderer);
+      if(car.visible!==driving)this.atmosphere.sun.shadow.needsUpdate=true;
+      car.visible=driving;
       this.contacts.update(this.controls);
       this.ui.gameplay();
-      const moving=this.vehicle.transition || (this.controls.mode==='player' ? this.player.currentSpeed>0 || !this.player.motion.grounded : !this.vehicle.stopped);
-      if(playing && time-(this.lastActorShadow||0)>(moving?99:480)){
+      if(driving && time-(this.lastActorShadow||0)>(this.vehicle.stopped?480:99)){
         this.atmosphere.sun.shadow.needsUpdate=true;this.lastActorShadow=time;
       }
       this.renderer.render(this.scene, this.camera);
@@ -204,7 +195,6 @@ export class Engine {
     this.controls?.dispose();
     this.contacts?.dispose();
     this.vehicle?.dispose();
-    this.player?.dispose();
     this.streamer?.dispose();
     this.roads?.dispose();
     this.showcase?.clear();

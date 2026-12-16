@@ -26,7 +26,6 @@ export class InspectionCamera {
     listen(document, 'pointerlockchange', () => {
       this.active = document.pointerLockElement === canvas;
       this.keys.clear();
-      this.jumpQueued = false;
       this.changed();
     });
     listen(canvas, 'pointerdown', (e) => {
@@ -70,15 +69,12 @@ export class InspectionCamera {
       ];
       if (controls.includes(e.code)) {
         e.preventDefault();
-        if (e.code === 'Space' && !e.repeat && this.mode === 'player' && !this.vehicle?.transition)
-          this.jumpQueued = true;
         this.keys.add(e.code);
       }
     });
     listen(window, 'keyup', (e) => this.keys.delete(e.code));
     listen(window, 'blur', () => {
       this.keys.clear();
-      this.jumpQueued = false;
       this.drag = false;
     });
     listen(
@@ -87,9 +83,7 @@ export class InspectionCamera {
       (e) => {
         if (this.blocked) return;
         e.preventDefault();
-        if (this.mode === 'player')
-          this.player.distance = clamp(this.player.distance * Math.exp(e.deltaY * 0.001), 2, 6);
-        else if (this.mode === 'drive')
+        if (this.mode === 'drive')
           this.vehicle.cameraDistance = clamp(
             this.vehicle.cameraDistance * Math.exp(e.deltaY * 0.001),
             4,
@@ -113,19 +107,10 @@ export class InspectionCamera {
       return;
     }
     this.yaw -= dx * 0.00215;
-    const playing = this.mode === 'player';
-    this.pitch = clamp(this.pitch - dy * 0.00215, playing ? -0.85 : -1.48, playing ? 0.45 : 1.48);
+    this.pitch = clamp(this.pitch - dy * 0.00215, -1.48, 1.48);
   }
   teleport(station) {
     this.keys.clear();
-    this.jumpQueued = false;
-    if (this.mode === 'player') {
-      this.yaw = station.yaw;
-      this.pitch = clamp(station.pitch, -0.35, 0.05);
-      this.player.warp(station.x, station.z, this);
-      this.changed();
-      return;
-    }
     if (this.mode === 'drive') {
       this.vehicle.teleport(station, this);
       this.changed();
@@ -147,7 +132,6 @@ export class InspectionCamera {
   }
   get travelSpeed() {
     if (this.mode === 'drive') return Math.abs(this.vehicle.motion.speed);
-    if (this.mode === 'player') return this.player.currentSpeed || 0;
     return this.mode === 'fly' ? this.speed : clamp(this.speed / 12, 1, 12);
   }
   height(x, z) {
@@ -159,23 +143,11 @@ export class InspectionCamera {
   }
   setMode(mode) {
     if (this.mode === mode) return;
-    if (this.mode === 'drive' && mode === 'player') return this.vehicle.toggle(this);
-    if (mode === 'player' && !this.vehicle?.transition) {
-      const pitch = this.pitch;
-      this.pitch = -0.105;
-      if (!this.player.warp(this.camera.position.x, this.camera.position.z, this)) {
-        this.pitch = pitch;
-        return;
-      }
-    }
-    if (this.vehicle?.transition || (this.mode === 'drive' && !this.vehicle?.leaveForInspection(this)))
-      return;
     this.mode = mode;
-    if (this.player) {
-      this.player.root.visible = mode === 'player';
-    }
     this.keys.clear();
-    this.jumpQueued = false;
+    if (mode === 'drive') {
+      this.vehicle.resume(this);
+    }
     if (mode === 'ground') {
       const b = this.obstacle?.(this.camera.position.x, this.camera.position.z);
       if (b) {
@@ -188,18 +160,8 @@ export class InspectionCamera {
     this.changed();
   }
   update(dt) {
-    if (this.mode === 'player' || this.mode === 'drive') {
-      if (this.blocked) return;
-      if (this.vehicle?.transition) {
-        this.vehicle.updateTransfer(dt, this);
-        return;
-      }
-      if (this.mode === 'drive') {
-        this.vehicle.update(dt, this);
-        return;
-      }
-      this.yaw += (Number(this.keys.has('ArrowLeft')) - Number(this.keys.has('ArrowRight'))) * dt * 1.55;
-      this.player.update(dt, this);
+    if (this.mode === 'drive') {
+      if (!this.blocked) this.vehicle.update(dt, this);
       return;
     }
     const p = this.camera.position,
@@ -248,7 +210,6 @@ export class InspectionCamera {
   suspend(value) {
     this.blocked = value;
     this.keys.clear();
-    this.jumpQueued = false;
     this.drag = false;
     if (value && this.active) document.exitPointerLock();
   }

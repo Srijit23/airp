@@ -1,17 +1,16 @@
-import { DoorTransfer, entrySide } from './transfer.js';
+import { VehicleWorld } from './collision.js';
 import { VehicleGround, suspend } from './ground.js';
 import { Vector3 } from 'three';
 import { CarModel } from './model.js';
 import { stations, clamp } from '../data/world.js';
 import { FixedClock, lerp, turn } from '../gameplay/clock.js';
-import { boom } from '../player/boom.js';
-import { advanceVehicle, offset, vehicleState, wheelPose, HALF_WIDTH, NOSE, TAIL } from './physics.js';
+import { boom } from './boom.js';
+import { advanceVehicle, offset, vehicleState, wheelPose } from './physics.js';
 
 export class VehicleController {
   constructor(engine) {
     this.engine = engine;
-    this.world = engine.player.world;
-    this.world.vehicle = this;
+    this.world = new VehicleWorld(engine.controls, engine.forest, engine.places, engine.streamer);
     this.ground = new VehicleGround(this.world);
     const start = stations.find((s) => s.id === 'meridian');
     const yaw = -0.298;
@@ -39,22 +38,11 @@ export class VehicleController {
     this.clock.remainder = 0;
     this.render(1);
   }
-  occupies(x, z, r) {
-    const p = this.motion,
-      c = Math.cos(p.yaw),
-      s = Math.sin(p.yaw);
-    const a = (x - p.x) * c - (z - p.z) * s;
-    const b = -(x - p.x) * s - (z - p.z) * c;
-    return Math.abs(a) < HALF_WIDTH + r && b < NOSE + r && b > -TAIL - r;
-  }
   get stopped() {
     return Math.abs(this.motion.speed) < 0.35;
   }
-  get eligible() {
-    return !this.transition && this.stopped && !!entrySide(this.engine.player.motion, this.motion);
-  }
   recover(c) {
-    if (c.mode !== 'drive' || this.transition) return;
+    if (c.mode !== 'drive') return;
     const s = this.motion;
     let q = this.ground.findRoad(s);
     if (!q && this.safePose && !this.ground.blocked(this.safePose.x, this.safePose.z, this.safePose.yaw))
@@ -67,31 +55,12 @@ export class VehicleController {
     c.keys.clear();
     c.changed();
   }
-  toggle(c) {
-    if (!this.stopped || this.transition || c.blocked || this.engine.waitForTerrain) return;
-    const entering = c.mode === 'player';
-    if (!entering && c.mode !== 'drive') return;
-    const side = entering ? entrySide(c.player.motion, this.motion) : -1;
-    if (!side) return;
-    const landing =
-      this.ground.safeExit(this.motion, side) || (!entering && this.ground.safeExit(this.motion, 1));
-    if (!landing) {
-      this.obstructedUntil = performance.now() + 1600;
-      return;
-    }
-    if (!entering) this.engine.scene.attach(c.player.root);
-    this.transition = new DoorTransfer(this, c, entering, landing);
-    c.changed();
-  }
-  updateTransfer(dt, c) {
-    this.transition.update(this, c, dt);
-  }
-  leaveForInspection(c) {
-    if (!this.stopped) return false;
-    this.engine.scene.attach(c.player.root);
-    this.pose?.restore();
-    this.motion.speed = 0;
-    return true;
+  resume(c) {
+    this.orbit = 0;
+    this.cameraYaw = this.motion.yaw;
+    this.camera(c, 0);
+    this.engine.waitForTerrain = true;
+    document.querySelector('#curtain').hidden = false;
   }
   teleport(station, c) {
     const q = this.ground.findRoad(station) || station;

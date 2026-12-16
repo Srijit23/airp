@@ -17,7 +17,7 @@ for (let i = 0; i <= 6; i++) {
   if (i === 0 || i === 6) probes.push([-0.29, forward], [0.29, forward]);
 }
 
-// Sample the same triangles as the player. A fixed-size ring of overlapping
+// Sample the rendered road and terrain. A fixed-size ring of overlapping
 // capsule probes guards the swept perimeter, including the two overhangs.
 export class VehicleGround {
   constructor(world) {
@@ -49,7 +49,7 @@ export class VehicleGround {
       const px = x + c * a - s * b,
         pz = z - s * a - c * b;
       const floor = y + a * bank + b * rise;
-      if (this.world.blocked(px, pz, floor, true)) return true;
+      if (this.world.blocked(px, pz, floor)) return true;
     }
     // A high centre or a ledge ahead of the tyres can strike the underside.
     for (const b of [0, NOSE - 0.15, -TAIL + 0.15]) {
@@ -57,23 +57,6 @@ export class VehicleGround {
     }
     this.contact = surface;
     return false;
-  }
-  safeExit(p, side) {
-    const out = offset(p, side * 2.06, -0.28);
-    const y = this.world.support(out.x, out.z);
-    if (Math.abs(y - p.y) > 0.44 || this.world.steepAt(out.x, out.z)) return null;
-    // The door sweeps out from the A-pillar. Reserve the opening as well as the landing.
-    for (const [a, b] of [
-      [2.06, -0.28],
-      [1.55, -0.22],
-      [1.72, 0.34],
-      [2.13, 0.48],
-      [2.36, 0.23],
-    ]) {
-      const q = offset(p, side * a, b);
-      if (this.world.blocked(q.x, q.z, y, true)) return null;
-    }
-    return { ...out, y, side };
   }
   findRoad(p) {
     const candidates = [];

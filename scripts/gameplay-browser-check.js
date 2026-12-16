@@ -44,13 +44,8 @@ try {
   const key = page.keyboard;
   await page.goto(url(prod));
   await ready();
-  await page.locator('#game-mode').waitFor();
-  assert.equal(await page.locator('#game-mode').innerText(), 'On foot');
+  assert.equal(await page.locator('#game-mode').innerText(), 'Driving');
   await shot('production');
-  await key.down('w');
-  await page.locator('#vehicle-action').waitFor();
-  await key.up('w');
-  await key.press('e');
   await page.locator('#dashboard').waitFor();
   await key.down('w');
   await page.waitForFunction(() => Number(document.querySelector('#velocity').textContent) > 8);
@@ -73,46 +68,35 @@ try {
     const result = await page.evaluate((n) => {
       const e = window.airp,
         c = e.controls,
-        v = e.vehicle,
-        p = e.player;
-      let cpu = 0,
-        anim = 0;
+        v = e.vehicle;
+      let cpu = 0;
       for (let i = 1; i < n; i++) {
         c.update(1 / 60);
-        if (!v.transition && (c.mode === 'drive' || c.mode === 'player')) {
-          cpu += c.mode === 'drive' ? v.physicsMs || 0 : p.physicsMs;
-          if (c.mode === 'player') anim += p.animationMs;
-        }
+        cpu += v.physicsMs || 0;
       }
       e.frame(e.last + 1000 / 60);
       e.ui.atlas.drawMini();
-      const actor = c.mode === 'drive' ? v.motion : p.motion;
+      const actor = v.motion;
       return {
         mode: c.mode,
-        clip: p.animation.name,
-        ground: actor.grounded,
-        speed: actor.speed ?? p.currentSpeed,
-        height: actor.y - p.world.height(actor.x, actor.z),
+        speed: actor.speed,
+        height: actor.y - v.world.height(actor.x, actor.z),
         x: actor.x,
         z: actor.z,
         pitch: actor.pitch,
         impact: actor.impact,
         travel: v.motion.travel,
         turn: v.motion.steer,
-        door: v.model.doors[0].rotation.y,
         view: v.view,
         wheels: v.model.wheels.map((w) => [
           w.rolling.rotation.x,
           w.steering.rotation.y,
           w.steering.position.y,
         ]),
-        transition: !!v.transition,
-        driver: p.root.parent === v.model.root,
         forest: e.forest.stats?.instances,
         calls: e.renderer.info.render.calls,
         triangles: e.renderer.info.render.triangles,
         ms: cpu / Math.max(1, n - 1),
-        animationMs: anim / Math.max(1, n - 1),
       };
     }, frames);
     for (const k of keys) await key.up(k);
@@ -123,29 +107,11 @@ try {
     assert.ok(Number.isFinite(result.height));
     return result;
   }
-  const jump = async () => {
-    await key.press('Space');
-    const air = await step(21, [], 'jump');
-    assert.equal(air.clip, 'Air');
-    assert.ok(!air.ground && air.height > 0.65);
-    const land = await step(28, [], 'land');
-    assert.ok(land.ground && land.clip === 'Land');
-  };
-  let r = await step(10, [], 'spawn');
-  assert.ok(r.ground && Math.abs(r.height) < 0.04 && r.clip === 'Idle_Standing');
-  await jump();
-  r = await step(47, ['w'], 'walk');
-  assert.equal(r.clip, 'Walk_Relaxed');
-  r = await step(103, ['w'], 'beside');
-  assert.ok(await page.isVisible('#vehicle-action'));
-  await key.press('e');
-  await key.press('e');
-  r = await step(33, [], 'opening');
-  assert.ok(r.transition && Math.abs(r.door) > 0.5);
-  r = await step(42, [], 'entering');
-  assert.ok(r.transition && r.mode === 'player');
-  r = await step(49, [], 'seated');
-  assert.ok(!r.transition && r.driver && r.mode === 'drive' && r.door === 0);
+  let r = await step(5);
+  assert.ok(r.mode === 'drive' && r.speed === 0 && Math.abs(r.height) < 0.1);
+  assert.ok(
+    await page.evaluate(() => !('player' in airp) && !document.querySelector('#vehicle-action')),
+  );
   await key.press('c');
   assert.equal((await step(8)).view, 1);
   await key.press('c');
@@ -153,11 +119,8 @@ try {
   r = await step(217, ['w'], 'city');
   assert.ok(r.speed > 14 && r.travel > 25 && r.wheels.every(([angle]) => angle < -40));
   assert.ok(Math.abs(r.height) < 0.12 && !r.impact && r.view === 0);
-  await key.press('e');
   r = await step(12, ['a', 'w']);
-  assert.ok(
-    !r.transition && r.wheels[0][1] > r.wheels[1][1] && r.wheels[1][1] > 0 && r.wheels[2][1] === 0,
-  );
+  assert.ok(r.wheels[0][1] > r.wheels[1][1] && r.wheels[1][1] > 0 && r.wheels[2][1] === 0);
   r = await step(19, ['d', 'w']);
   assert.ok(r.wheels[1][1] < r.wheels[0][1] && r.wheels[0][1] < 0);
   r = await step(107, ['s'], 'braking');
@@ -217,41 +180,24 @@ try {
   await travel('Meridian Junction');
   r = await step(15);
   assert.ok(r.mode === 'drive' && r.speed === 0);
-  await key.press('e');
-  r = await step(76, [], 'exiting');
-  assert.ok(r.transition);
-  r = await step(56, [], 'exit');
-  assert.ok(r.mode === 'player' && r.ground && !r.driver && !r.transition);
-  r = await step(38, ['w', 'Shift'], 'run');
-  assert.ok(r.speed > 4 && r.clip === 'Run');
-  r = await step(42, ['s']);
-  assert.ok(r.speed > 1 && r.clip === 'Walk_Relaxed');
-  const checks = await page.evaluate(async () => {
-    const e = airp,
-      w = e.player.world,
-      c = e.controls;
+  const wall = await page.evaluate(async () => {
     const { buildings } = await import('/src/places/records.js');
-    const b = buildings.find((b) => Math.hypot(b.position.x + 150, b.position.z - 45) < 150);
-    const { x, y, z } = b.position;
-    const heading = c.yaw;
-    c.look(140, -40);
-    c.update(1 / 60);
-    return {
-      wall: w.blocked(x, z, y),
-      carWall: e.vehicle.ground.blocked(x, z, 0),
-      orbit: c.yaw !== heading,
-      parked: w.blocked(e.vehicle.motion.x, e.vehicle.motion.z, e.vehicle.motion.y),
-    };
+    const { x, z } = buildings.find(
+      (b) => Math.hypot(b.position.x + 150, b.position.z - 45) < 150,
+    ).position;
+    return airp.vehicle.ground.blocked(x, z, 0);
   });
-  console.log('Collision and orbit', checks);
-  assert.ok(Object.values(checks).every(Boolean));
-  for (const [k, m] of [
+  assert.ok(wall);
+  for (const [k, mode] of [
     ['g', 'fly'],
     ['g', 'ground'],
-    ['p', 'player'],
+    ['v', 'drive'],
   ]) {
     await key.press(k);
-    assert.equal((await step(3)).mode, m);
+    await page.evaluate(() => airp.renderer.setAnimationLoop((t) => airp.frame(t)));
+    await ready();
+    await pause();
+    assert.equal((await step(3)).mode, mode);
   }
   assert.deepEqual(errors, []);
   console.log('PASS production and instrumented gameplay');

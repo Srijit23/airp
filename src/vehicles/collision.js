@@ -5,10 +5,12 @@ import { shoreline } from '../world/regions.js';
 import { TILE, tileAt } from '../data/world.js';
 import { treeSpecies } from '../trees/species.js';
 import { promenadeHeight } from '../places/promenade.js';
-import { BODY_HEIGHT, BODY_RADIUS } from './physics.js';
+// Dimensions of each overlapping chassis probe, in metres.
+const BODY_HEIGHT = 1.32,
+  BODY_RADIUS = 0.38;
 
-// Squared distance from a vertical capsule's centre segment to an oriented box.
-export function capsuleHitsBox(x, z, y, height, radius, box) {
+// Squared distance from a vertical probe's centre segment to an oriented box.
+export function probeHitsBox(x, z, y, height, radius, box) {
   const dx = x - box.x,
     dz = z - box.z;
   const a = Math.max(0, Math.abs(dx * box.ux + dz * box.uz) - box.hx);
@@ -19,7 +21,7 @@ export function capsuleHitsBox(x, z, y, height, radius, box) {
 
 const cellKey = (x, z) => Math.floor(x / 128) + ',' + Math.floor(z / 128);
 
-export class CharacterWorld {
+export class VehicleWorld {
   constructor(controls, forest, places, streamer) {
     this.controls = controls;
     this.forest = forest;
@@ -109,14 +111,6 @@ export class CharacterWorld {
   height(x, z) {
     return this.controls.height(x, z);
   }
-  support(x, z) {
-    const h = (dx, dz) => this.height(x + dx, z + dz);
-    return Math.max(h(0, 0), (h(-0.23, 0) + h(0.23, 0)) * 0.5, (h(0, -0.23) + h(0, 0.23)) * 0.5);
-  }
-  steepAt(x, z) {
-    const h = (dx, dz) => this.height(x + dx, z + dz);
-    return Math.hypot(h(0.45, 0) - h(-0.45, 0), h(0, 0.45) - h(0, -0.45)) > 0.9;
-  }
   dry(x, z) {
     if (z > shoreline(x) && promenadeHeight(x, z) == null) return false;
     // Pools reuse the water-plane transform from the nearby rendered parcels.
@@ -135,35 +129,34 @@ export class CharacterWorld {
     return true;
   }
 
-  blocked(x, z, footY, ignoreVehicle = false) {
+  blocked(x, z, baseY) {
     this.recenter(x, z);
-    if (!ignoreVehicle && this.vehicle?.occupies(x, z, BODY_RADIUS)) return true;
     const building = buildingAt(x, z, BODY_RADIUS);
     if (
       building &&
-      footY < building.position.y + building.height &&
-      footY + BODY_HEIGHT > building.position.y
+      baseY < building.position.y + building.height &&
+      baseY + BODY_HEIGHT > building.position.y
     )
       return true;
 
-    // Swimming is not implemented. The boardwalk remains traversable offshore.
+    // Keep the boardwalk traversable offshore.
     if (!this.dry(x, z)) return true;
 
-    if (this.controls.postAt?.(x, z, footY, BODY_RADIUS)) return true;
-    if (this.solidProp(x, z, footY)) return true;
-    if (this.forestTrunk(x, z, footY)) return true;
-    if (this.plantedTree(x, z, footY)) return true;
+    if (this.controls.postAt?.(x, z, baseY, BODY_RADIUS)) return true;
+    if (this.solidProp(x, z, baseY)) return true;
+    if (this.forestTrunk(x, z, baseY)) return true;
+    if (this.plantedTree(x, z, baseY)) return true;
     return false;
   }
 
-  solidProp(x, z, footY, height = BODY_HEIGHT, radius = BODY_RADIUS) {
+  solidProp(x, z, baseY, height = BODY_HEIGHT, radius = BODY_RADIUS) {
     for (const box of this.solids.get(cellKey(x, z)) || []) {
-      if (capsuleHitsBox(x, z, footY, height, radius, box)) return true;
+      if (probeHitsBox(x, z, baseY, height, radius, box)) return true;
     }
     return false;
   }
 
-  forestTrunk(x, z, footY) {
+  forestTrunk(x, z, baseY) {
     const pad = BODY_RADIUS + 0.65;
     for (let tz = tileAt(z - pad); tz <= tileAt(z + pad); tz++)
       for (let tx = tileAt(x - pad); tx <= tileAt(x + pad); tx++) {
@@ -204,21 +197,21 @@ export class CharacterWorld {
               const dz = z - tz * TILE - records[k + 1];
               if (dx * dx + dz * dz >= radius * radius) continue;
               const bottom = records[k + h];
-              if (footY < bottom + species.dimensions.height * scale && footY + BODY_HEIGHT > bottom)
+              if (baseY < bottom + species.dimensions.height * scale && baseY + BODY_HEIGHT > bottom)
                 return true;
             }
       }
     return false;
   }
 
-  plantedTree(x, z, footY) {
+  plantedTree(x, z, baseY) {
     // Only collide with solid trunks/rocks, not soft grass, shrubs and flowers.
     const hits = (tree, size) => {
       const radius = size + BODY_RADIUS;
       return (
         (tree.x - x) ** 2 + (tree.z - z) ** 2 < radius * radius &&
-        footY < tree.y + tree.height &&
-        footY + BODY_HEIGHT > tree.y
+        baseY < tree.y + tree.height &&
+        baseY + BODY_HEIGHT > tree.y
       );
     };
     const cx = Math.floor(x / 128),

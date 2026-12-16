@@ -75,27 +75,3 @@ test('swept bumper stops before a wall and a steep cross slope rejects placement
   ground.world.height = (x) => x;
   assert.equal(ground.blocked(0, 0, 0), true);
 });
-test('an obstructed driver side never becomes an exit point', () => {
-  const w = new VehicleGround({ support: () => 0, steepAt: () => false, blocked: (x) => x < -1 });
-  const s = vehicleState(0, 0, 0);
-  assert.equal(w.safeExit(s, -1), null);
-  assert.ok(w.safeExit(s, 1).x > 1.9);
-  w.world.steepAt = () => true;
-  assert.equal(w.safeExit(s, 1), null);
-});
-
-import { entrySide } from '../src/vehicles/transfer.js';
-import { offset } from '../src/vehicles/physics.js';
-
-test('entry follows both doors at any heading and rejects the hood, jumping and another level', () => {
-  for (const yaw of [0, 1.2, -2.53, Math.PI]) {
-    const car = vehicleState(-15, 14, yaw);
-    for (const side of [-1, 1]) {
-      const p = { ...offset(car, side * 2, -0.2), y: 0, grounded: true };
-      assert.equal(entrySide(p, car), side);
-      assert.equal(entrySide({ ...p, grounded: false }, car), 0);
-      assert.equal(entrySide({ ...p, y: 3 }, car), 0);
-      assert.equal(entrySide({ ...p, ...offset(car, 0, 2.9) }, car), 0);
-    }
-  }
-});

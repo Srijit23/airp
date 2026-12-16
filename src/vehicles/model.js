@@ -23,9 +23,6 @@ export class CarModel {
     // The source origin lies 8.5 cm behind the midpoint of the two axles.
     model.position.z = 0.085;
     this.root.updateMatrixWorld(true);
-    this.doors = ['L', 'R'].map((side) =>
-      pivot(this.body, model.getObjectByName('BodyDoor' + side + 'Color1')),
-    );
     this.wheels = ['FrontL', 'FrontR', 'RearL', 'RearR'].map((corner, i) => {
       const wheel = model.getObjectByName('Wheel' + corner);
       const caliper = wheel.getObjectByName('Wheel' + corner + 'BrakePad');

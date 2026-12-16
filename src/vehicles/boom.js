@@ -5,7 +5,7 @@ const delta = new Vector3(),
   point = new Vector3();
 
 // Sweep the *smoothed* camera path. Checking only the desired endpoint lets
-// the old eye cut through a corner when the player changes direction.
+// the old eye cut through a corner when the car changes direction.
 export function boom(camera, target, desired, world, dt, stiffness) {
   const eye = camera.position;
   eye.lerp(desired, dt ? 1 - Math.exp(-stiffness * dt) : 1);

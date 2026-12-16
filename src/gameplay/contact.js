@@ -1,8 +1,8 @@
 import { TRACK, WHEELBASE } from '../vehicles/physics.js';
 import { Mesh, MeshBasicMaterial, CanvasTexture, PlaneGeometry } from 'three';
 
-// A soft contact patch keeps the tyres and feet readable at the coarser
-// shadow-map resolutions. Share the profile for both actors.
+// A soft contact patch keeps the tyres readable at the coarser
+// shadow-map resolutions.
 export class ContactShadows {
   constructor(scene) {
     const tile = document.createElement('canvas');
@@ -36,13 +36,10 @@ export class ContactShadows {
       return mesh;
     };
     this.car = add(3.18, 5.76, 0.78);
-    this.foot = add(1.08, 0.78, 0.56);
   }
   update(c) {
     const v = c.vehicle,
-      p = c.player,
-      car = this.car,
-      foot = this.foot;
+      car = this.car;
     car.visible = v.model.root.visible;
     if (car.visible) {
       const s = v.motion,
@@ -56,24 +53,10 @@ export class ContactShadows {
         'YXZ',
       );
     }
-    foot.visible = c.mode === 'player' && !v.transition;
-    if (!foot.visible) return;
-    const { x, y, z } = p.root.position;
-    const h = (a, b) => p.world.height(x + a, z + b);
-    const floor = h(0, 0);
-    foot.position.set(x, floor + 0.021, z);
-    foot.rotation.set(
-      Math.atan2(h(0, -0.3) - h(0, 0.3), 0.6),
-      0,
-      Math.atan2(h(0.3, 0) - h(-0.3, 0), 0.6),
-    );
-    foot.material.opacity = 0.56 / (1 + Math.max(0, y - floor) * 3);
   }
   dispose() {
-    for (const m of [this.car, this.foot]) {
-      m.removeFromParent();
-      m.material.dispose();
-    }
+    this.car.removeFromParent();
+    this.car.material.dispose();
     this.texture.dispose();
     this.plane.dispose();
   }

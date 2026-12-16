@@ -1,6 +1,5 @@
 import { TextureLoader, RepeatWrapping, SRGBColorSpace } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { clone } from 'three/addons/utils/SkeletonUtils.js';
 
 // Handles own a reference to shared GPU resources. Rejected loads can be retried.
 export class AssetManager {
@@ -42,13 +41,13 @@ export class AssetManager {
         }
       });
     return {
-      value: { instantiate: () => clone(root), animations: gltf.animations },
+      value: { instantiate: () => root.clone(true) },
       dispose: () => {
         const bitmaps = new Set();
         for (const resource of resources) {
           // These bitmaps come from private embedded GLB buffer views.
           // Three releases GPU textures on dispose; the bitmap also owns decoded pixels.
-          if (['tree','player','vehicle'].includes(spec.category) && resource.isTexture && resource.image?.close)
+          if (['tree','vehicle'].includes(spec.category) && resource.isTexture && resource.image?.close)
             bitmaps.add(resource.image);
           resource.dispose();
         }
